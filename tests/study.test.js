@@ -3,6 +3,7 @@ import test from "node:test";
 import { QUESTIONS as ROUND1 } from "../assets/questions-r1.js";
 import { QUESTIONS as ROUND2 } from "../assets/questions.js";
 import { QUESTIONS as ROUND3 } from "../assets/questions-r3.js";
+import { QUESTIONS as ROUND4 } from "../assets/questions-r4.js";
 import { PASSAGE, QUESTIONS as READING } from "../assets/reading.js";
 import { QUESTIONS as VOCAB } from "../assets/vocabulary.js";
 import { checkWrittenIdea } from "../assets/written-check.js";
@@ -113,4 +114,86 @@ test("reading and vocabulary keys and the two-word answer", () => {
   assert.equal(isComplete(reading, READING), true);
   assert.equal(scoreState(reading, READING).correct, 16);
   assert.equal(scoreState(reading, READING).total, 16);
+});
+
+test("math round 4 focuses on tenths and keeps old rounds separate", () => {
+  assert.equal(52 + 8 * (5 - 3) - 10 / 2, 63);
+  assert.equal(54 * 37, 1998);
+  assert.equal(16 * 3, 48);
+  const n = 381499;
+  assert.equal(Math.round(n / 100000) * 100000, 400000);
+  const lesson = ROUND4.filter((question) => question.kind === "lesson");
+  const written = ROUND4.filter((question) => question.kind === "written");
+  const scored = ROUND4.filter((question) => question.kind !== "written" && question.kind !== "lesson");
+  assert.equal(lesson.length, 1);
+  assert.equal(lesson[0].id, "r4lesson");
+  assert.equal(written.length, 3);
+  assert.deepEqual(written.map((question) => question.id), ["r4w1", "r4w2", "r4w3"]);
+  assert.equal(scored.length, 21);
+  assert.equal(ROUND4[0].id, "r4lesson");
+  const tenthsIds = ["r4q1", "r4q2", "r4q3", "r4q4", "r4q5", "r4q6", "r4q7", "r4q8", "r4q9", "r4q10", "r4q11", "r4q12"];
+  assert.equal(tenthsIds.length >= scored.length / 2, true);
+  const expected = {
+    r4q1: "r4q1-0.4",
+    r4q2: "r4q2-7-10",
+    r4q3: "r4q3-6-10",
+    r4q4: "r4q4-0.6",
+    r4q5: "r4q5-0.4",
+    r4q6: "r4q6-0.9",
+    r4q7: "r4q7-3-10",
+    r4q8: "r4q8-0.4",
+    r4q9: "true",
+    r4q10: "r4q10-0.8",
+    r4q11: "r4q11-0.9",
+    r4q12: "r4q12-0.2",
+    r4q13: "r4q13-factors",
+    r4q14: "r4q14-63",
+    r4q15: "r4q15-4-8",
+    r4q16: "20",
+    r4q17: "r4q17-1998",
+    r4q18: "r4q18-3-05",
+    r4q19: "r4q19-400000",
+    r4q20: "48",
+    r4q21: "r4q21-6-2",
+  };
+  for (const question of scored) {
+    assert.equal(question.answer, expected[question.id], question.id);
+    assert.equal(canonical(question, question.answer), question.answer);
+    assert.ok(question.explanation.length > 20);
+  }
+  assert.equal(canonical(lesson[0], "seen"), "seen");
+  assert.equal(ROUND4.filter((question) => (question.figure === "tenthsStrip" || question.figure === "tenthsLine" || question.figure === "tenthsLesson")).length >= 8, true);
+  const older = JSON.stringify({ answers: { q1: { value: "q1-multiply" } }, drafts: {} });
+  const storage = {
+    data: { "g3-math-quiz-r2": older, "g3-math-quiz-r3": older, "g3-math-quiz-v1": older },
+    getItem(key) { return this.data[key] ?? null; },
+    setItem(key, value) { this.data[key] = value; },
+  };
+  let state = loadQuizState(storage, ROUND4, "g3-math-quiz-r4");
+  assert.equal(scoreState(state, ROUND4).quizAnswered, 0);
+  state = recordFirstAnswer(state, lesson[0], "seen").state;
+  assert.equal(scoreState(state, ROUND4).correct, 0);
+  assert.equal(scoreState(state, ROUND4).total, 21);
+  assert.equal(isComplete(state, ROUND4), false);
+  for (const question of scored) {
+    state = recordFirstAnswer(state, question, question.answer).state;
+  }
+  for (const question of written) {
+    state = recordFirstAnswer(state, question, "I wrote a careful sentence here.").state;
+  }
+  assert.equal(isComplete(state, ROUND4), true);
+  assert.deepEqual(scoreState(state, ROUND4), {
+    correct: 21,
+    answered: 21,
+    total: 21,
+    writtenAnswered: 3,
+    writtenTotal: 3,
+    quizAnswered: 25,
+    quizTotal: 25,
+  });
+  saveQuizState(storage, state, "g3-math-quiz-r4");
+  assert.equal(storage.getItem("g3-math-quiz-r2"), older);
+  assert.equal(storage.getItem("g3-math-quiz-r3"), older);
+  assert.equal(storage.getItem("g3-math-quiz-v1"), older);
+  assert.equal(checkWrittenIdea(written[0], written[0].example).status, "match");
 });
