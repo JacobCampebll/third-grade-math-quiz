@@ -1,9 +1,10 @@
-import { QUESTIONS as ROUND2 } from "./questions.js?v=study4";
-import { QUESTIONS as ROUND1 } from "./questions-r1.js?v=study4";
-import { QUESTIONS as ROUND3 } from "./questions-r3.js?v=study4";
-import { PASSAGE, PASSAGE_TITLE, QUESTIONS as READING } from "./reading.js?v=study4";
-import { QUESTIONS as VOCAB } from "./vocabulary.js?v=study4";
-import { checkWrittenIdea } from "./written-check.js?v=study4";
+import { QUESTIONS as ROUND2 } from "./questions.js?v=study5";
+import { QUESTIONS as ROUND1 } from "./questions-r1.js?v=study5";
+import { QUESTIONS as ROUND3 } from "./questions-r3.js?v=study5";
+import { QUESTIONS as ROUND4 } from "./questions-r4.js?v=study5";
+import { PASSAGE, PASSAGE_TITLE, QUESTIONS as READING } from "./reading.js?v=study5";
+import { QUESTIONS as VOCAB } from "./vocabulary.js?v=study5";
+import { checkWrittenIdea } from "./written-check.js?v=study5";
 import {
   loadHistory,
   observeSavedSets,
@@ -15,7 +16,7 @@ import {
   snapshotFromState,
   validatePinChange,
   nextPinFailure,
-} from "./parent-progress.js?v=study4";
+} from "./parent-progress.js?v=study5";
 import {
   answerLabel,
   applyDigit,
@@ -31,7 +32,7 @@ import {
   saveQuizState,
   scoreState,
   setDraft,
-} from "./grade.js?v=study4";
+} from "./grade.js?v=study5";
 import {
   completionDates,
   describeStreak,
@@ -39,12 +40,13 @@ import {
   localDateString,
   recordPracticeDay,
   seedPracticeDays,
-} from "./streak.js?v=study4";
+} from "./streak.js?v=study5";
 
 const SETS = {
   r1: { id: "r1", subject: "Math", title: "Math quiz", eyebrow: "Round 1", storageKey: "g3-math-quiz-v1", questions: ROUND1, intro: "24 questions about multiplication. No timer. One question at a time.", passage: "" },
   r2: { id: "r2", subject: "Math", title: "Math quiz", eyebrow: "Round 2", storageKey: "g3-math-quiz-r2", questions: ROUND2, intro: "24 questions. 21 are scored, and 3 ask for a sentence. No timer.", passage: "" },
   r3: { id: "r3", subject: "Math", title: "Math quiz", eyebrow: "Round 3", storageKey: "g3-math-quiz-r3", questions: ROUND3, intro: "Mixed practice with missing numbers, true or false, and two stories. 20 are scored, and 3 ask for a sentence.", passage: "" },
+  r4: { id: "r4", subject: "Math", title: "Math quiz", eyebrow: "Round 4", storageKey: "g3-math-quiz-r4", questions: ROUND4, intro: "A short tenths lesson, then 21 scored questions and 3 sentences for review. More than half of the scored questions are about tenths.", passage: "" },
   reading: { id: "reading", subject: "Reading", title: "Reading", eyebrow: "Reading", storageKey: "g3-reading-hw9", questions: READING, intro: "Read the passage, then answer. 16 are scored, and 3 ask for a sentence.", passage: PASSAGE, passageTitle: PASSAGE_TITLE },
   vocab: { id: "vocab", subject: "Vocabulary", title: "Vocabulary", eyebrow: "Vocabulary", storageKey: "g3-vocab-hw9", questions: VOCAB, intro: "Context clues, word parts, and strong words. 16 are scored, and 3 ask for a sentence.", passage: "" },
 };
@@ -126,7 +128,7 @@ function renderHome() {
     el("div", { class: "cards" }, [
       el("button", { type: "button", class: "subject", "data-subject": "math", onClick: () => { screen = "math"; render(); } }, [
         el("span", { class: "subject-name" }, "Math"),
-        el("span", { class: "subject-note" }, "Rounds 1, 2, and 3"),
+        el("span", { class: "subject-note" }, "Rounds 1, 2, 3, and 4"),
       ]),
       el("button", { type: "button", class: "subject", "data-subject": "reading", onClick: () => openSet(SETS.reading) }, [
         el("span", { class: "subject-name" }, "Reading"),
@@ -144,8 +146,8 @@ function renderMath() {
   return el("section", { class: "card", "data-screen": "math" }, [
     el("p", { class: "eyebrow" }, "Math"),
     el("h1", {}, "Choose a round"),
-    el("p", {}, "Older rounds stay saved. Starting Round 3 does not erase them."),
-    el("div", { class: "cards" }, [SETS.r1, SETS.r2, SETS.r3].map((set) => el("button", {
+    el("p", {}, "Older rounds stay saved. Starting Round 4 does not erase them."),
+    el("div", { class: "cards" }, [SETS.r1, SETS.r2, SETS.r3, SETS.r4].map((set) => el("button", {
       type: "button",
       class: "subject",
       "data-round-id": set.id,
@@ -499,7 +501,7 @@ function renderStart() {
     el("h1", {}, setTitle),
     el("p", { class: "lede" }, setIntro),
     el("p", {}, "Your first answer to each question is the one that counts. This set is saved on its own on this iPad."),
-    answered && !finished ? el("p", { class: "status", "data-connection": "saved" }, `${answered} of 24 answered`) : "",
+    answered && !finished ? el("p", { class: "status", "data-connection": "saved" }, `${answered} of ${progress.quizTotal} answered`) : "",
     el("div", { class: "stack" }, actions),
   ]);
 }
@@ -523,8 +525,25 @@ function continueQuiz() {
   render();
 }
 
+function renderLesson(question) {
+  const saved = state.answers[question.id];
+  return el("section", { class: "card", "data-screen": "question", "data-set": setId, "data-question-id": question.id, "data-kind": "lesson" }, [
+    header(),
+    el("p", { class: "prompt" }, question.prompt),
+    figureFor(question),
+    saved ? el("p", { class: "status", "data-connection": "saved" }, "Saved") : "",
+    el("div", { class: "row" }, [
+      el("button", { class: "secondary", type: "button", disabled: index === 0 ? "true" : null, onClick: () => { index -= 1; render(); } }, "Back"),
+      saved
+        ? el("button", { class: "primary", type: "button", onClick: goForward }, index === QUESTIONS.length - 1 ? "See score" : "Next")
+        : el("button", { class: "primary", type: "button", "data-submit": "true", onClick: () => submitGraded(question, "seen") }, "Got it"),
+    ]),
+  ]);
+}
+
 function renderQuestion() {
   const question = QUESTIONS[index];
+  if (question.kind === "lesson") return renderLesson(question);
   const saved = state.answers[question.id];
   const draft = state.drafts[question.id] || "";
   const selected = saved?.value || draft;
@@ -706,7 +725,7 @@ function renderResults() {
     }))
     : el("p", {}, "There are no missed scored answers.");
   const written = QUESTIONS.filter((question) => question.kind === "written");
-  return el("section", { class: "card", "data-screen": "results", "data-round": "2" }, [
+  return el("section", { class: "card", "data-screen": "results", "data-round": setId }, [
     el("p", { class: "eyebrow" }, `${roundLabel} finished`),
     el("h1", {}, `${score.correct} of ${score.total}`),
     el("p", { class: "lede", "data-score": `${score.correct}/${score.total}` }, score.writtenTotal ? `Scored answers, out of ${score.total}. Written sentences do not change this number.` : `Scored answers, out of ${score.total}.`),
@@ -758,7 +777,19 @@ function renderPractice() {
   const score = scoreState(state, QUESTIONS);
   const picked = practice.picked;
   const feedback = practice.feedback;
-  return el("section", { class: "card", "data-screen": "practice", "data-round": "2", "data-question-id": question.id, "data-kind": question.kind }, [
+  if (question.kind === "lesson") {
+    return el("section", { class: "card", "data-screen": "practice", "data-round": setId, "data-question-id": question.id, "data-kind": "lesson" }, [
+      el("p", { class: "status", "data-connection": "saved" }, `Practice only. Scored result stays ${score.correct} of ${score.total}.`),
+      el("p", { class: "count" }, `Practice ${practice.index + 1} of ${QUESTIONS.length}`),
+      el("p", { class: "prompt" }, question.prompt),
+      figureFor(question),
+      el("div", { class: "row" }, [
+        el("button", { class: "secondary", type: "button", onClick: () => { screen = "results"; render(); } }, "Back to score"),
+        el("button", { class: "primary", type: "button", onClick: nextPractice }, practice.index === QUESTIONS.length - 1 ? "Done" : "Got it"),
+      ]),
+    ]);
+  }
+  return el("section", { class: "card", "data-screen": "practice", "data-round": setId, "data-question-id": question.id, "data-kind": question.kind }, [
     el("p", { class: "status", "data-connection": "saved" }, `Practice only. Scored result stays ${score.correct} of ${score.total}.`),
     el("p", { class: "count" }, `Practice ${practice.index + 1} of ${QUESTIONS.length}`),
     el("p", { class: "prompt" }, question.prompt),
@@ -841,8 +872,8 @@ function nextPractice() {
 
 function figureFor(question) {
   if (!question.figure) return "";
-  const wrap = el("figure", { class: "figure" });
-  wrap.append(drawFigure(question.figure));
+  const wrap = el("figure", { class: question.figure === "tenthsLesson" ? "figure tenths-figure" : "figure" });
+  wrap.append(drawFigure(question));
   if (question.figureAlt) wrap.append(el("figcaption", { class: "visually-hidden" }, question.figureAlt));
   return wrap;
 }
@@ -855,11 +886,128 @@ function svgEl(name, attrs = {}) {
   return node;
 }
 
-function drawFigure(kind) {
+function drawFigure(question) {
+  const kind = question.figure;
+  if (kind === "tenthsLesson") return tenthsLesson();
+  if (kind === "tenthsStrip") return tenthsStrip(question.stripShaded ?? 0, question.stripLabel || "");
+  if (kind === "tenthsLine") return tenthsNumberLine(question.lineTenths);
+  if (kind === "eighths") return eighthsRect(question.stripShaded ?? 0);
+  if (kind === "coordGrid") return coordGrid(question.pointX, question.pointY, question.pointLabel || "A");
   if (kind === "stamps") return stamps();
   if (kind === "tiles5") return tiles5();
   if (kind === "fish") return fish();
   return baskets();
+}
+
+function tenthsStrip(shaded, label) {
+  const svg = svgEl("svg", { viewBox: "0 0 420 78", role: "img", class: "drawing tenths-strip", "aria-hidden": "true" });
+  svg.append(svgEl("rect", { x: 6, y: 14, width: 408, height: 50, rx: 12, fill: "#e8d7b8", stroke: "#5a4630", "stroke-width": 3 }));
+  for (let index = 0; index < 10; index += 1) {
+    const x = 12 + index * 40;
+    svg.append(svgEl("rect", {
+      x,
+      y: 18,
+      width: 36,
+      height: 42,
+      rx: 7,
+      fill: index < shaded ? "#1c8f72" : "#fff7ea",
+      stroke: "#5a4630",
+      "stroke-width": 2,
+    }));
+    svg.append(svgEl("circle", {
+      cx: x + 18,
+      cy: 30,
+      r: 5,
+      fill: index < shaded ? "#b7e3d4" : "#f3e6cc",
+      stroke: "#5a4630",
+      "stroke-width": 1.5,
+    }));
+  }
+  const wrap = el("div", { class: "tenths-strip-wrap" }, [svg]);
+  if (label) wrap.append(el("p", { class: "tenths-strip-label" }, label));
+  return wrap;
+}
+
+function tenthsNumberLine(tenths) {
+  const svg = svgEl("svg", { viewBox: "0 0 440 100", role: "img", class: "drawing tenths-line", "aria-hidden": "true" });
+  svg.append(svgEl("line", { x1: 30, y1: 44, x2: 410, y2: 44, stroke: "#243044", "stroke-width": 3, "stroke-linecap": "round" }));
+  for (let index = 0; index <= 10; index += 1) {
+    const x = 30 + index * 38;
+    const tall = index === 0 || index === 5 || index === 10 || index === tenths;
+    svg.append(svgEl("line", { x1: x, y1: tall ? 28 : 36, x2: x, y2: tall ? 60 : 52, stroke: "#243044", "stroke-width": 2, "stroke-linecap": "round" }));
+    const label = index === 0 ? "0" : index === 10 ? "1" : index === 5 ? "0.5" : index === tenths ? `0.${index}` : "";
+    if (label) {
+      const node = svgEl("text", { x, y: 84, "text-anchor": "middle", "font-size": "16", fill: "#243044", "font-weight": "700" });
+      node.textContent = label;
+      svg.append(node);
+    }
+  }
+  if (tenths != null) {
+    const x = 30 + tenths * 38;
+    svg.append(svgEl("circle", { cx: x, cy: 44, r: 8, fill: "#1c8f72", stroke: "#146b56", "stroke-width": 2 }));
+  }
+  return svg;
+}
+
+function tenthsLesson() {
+  return el("div", { class: "tenths-lesson" }, [
+    el("div", { class: "tenths-lesson-row" }, [
+      tenthsStrip(4, "4/10"),
+      el("div", { class: "tenths-also" }, [
+        el("p", { class: "tenths-decimal" }, "0.4"),
+        el("p", { class: "tenths-also-text" }, "This is also four tenths. Same amount."),
+      ]),
+    ]),
+    tenthsNumberLine(4),
+  ]);
+}
+
+function eighthsRect(shaded) {
+  const svg = svgEl("svg", { viewBox: "0 0 340 90", role: "img", class: "drawing", "aria-hidden": "true" });
+  for (let index = 0; index < 8; index += 1) {
+    svg.append(svgEl("rect", {
+      x: 10 + index * 40,
+      y: 12,
+      width: 40,
+      height: 66,
+      fill: index < shaded ? "#1c8f72" : "#fff7ea",
+      stroke: "#243044",
+      "stroke-width": 3,
+    }));
+  }
+  return svg;
+}
+
+function coordGrid(pointX, pointY, label) {
+  const originX = 44;
+  const originY = 220;
+  const step = 22;
+  const max = 8;
+  const svg = svgEl("svg", { viewBox: "0 0 260 260", role: "img", class: "drawing", "aria-hidden": "true" });
+  for (let index = 0; index <= max; index += 1) {
+    const x = originX + index * step;
+    const y = originY - index * step;
+    svg.append(svgEl("line", { x1: originX, y1: y, x2: originX + max * step, y2: y, stroke: "#eadfce", "stroke-width": 1 }));
+    svg.append(svgEl("line", { x1: x, y1: originY, x2: x, y2: originY - max * step, stroke: "#eadfce", "stroke-width": 1 }));
+  }
+  svg.append(svgEl("line", { x1: originX, y1: originY, x2: originX + max * step + 8, y2: originY, stroke: "#243044", "stroke-width": 2, "stroke-linecap": "round" }));
+  svg.append(svgEl("line", { x1: originX, y1: originY, x2: originX, y2: originY - max * step - 8, stroke: "#243044", "stroke-width": 2, "stroke-linecap": "round" }));
+  for (let index = 0; index <= max; index += 1) {
+    const xLabel = svgEl("text", { x: originX + index * step, y: originY + 18, "text-anchor": "middle", "font-size": "11", fill: "#243044" });
+    xLabel.textContent = String(index);
+    svg.append(xLabel);
+    if (index === 0) continue;
+    const yLabel = svgEl("text", { x: originX - 12, y: originY - index * step + 4, "text-anchor": "end", "font-size": "11", fill: "#243044" });
+    yLabel.textContent = String(index);
+    svg.append(yLabel);
+  }
+  const cx = originX + pointX * step;
+  const cy = originY - pointY * step;
+  svg.append(svgEl("circle", { cx, cy, r: 6, fill: "#1c8f72", stroke: "#146b56", "stroke-width": 2 }));
+  const pointLabel = svgEl("text", { x: cx + 10, y: cy - 10, "font-size": "16", "font-weight": "700", fill: "#243044" });
+  pointLabel.textContent = label;
+  svg.append(pointLabel);
+  return svg;
 }
 
 function stamps() {

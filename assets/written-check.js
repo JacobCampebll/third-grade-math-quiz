@@ -59,6 +59,9 @@ export function checkWrittenIdea(question, raw) {
   if (question.id === "q10") return checkBothDoubled(prepared);
   if (question.id === "q18") return checkNotebookPrice(prepared);
   if (question.id === "q24") return checkDoubleSixteen(prepared);
+  if (question.id === "r4w1") return checkFourTenths(prepared);
+  if (question.id === "r4w2") return checkFactorsOf28(prepared);
+  if (question.id === "r4w3") return checkAddThree(prepared);
   return review();
 }
 
@@ -290,3 +293,42 @@ function checkDoubleSixteen({ tokens }) {
   if (says32 || doubled16 || doubleTwo) return review();
   return review();
 }
+
+function checkFourTenths({ tokens }) {
+  const joined = tokens.join(" ");
+  const rejectsSame = joined.includes("not the same") || joined.includes("not same") || joined.includes("not equal") || joined.includes("are not");
+  const saysSame = !rejectsSame && (tokens.includes("same") || tokens.includes("equal") || tokens.includes("equals"));
+  const hasTenths = tokens.includes("tenths") || tokens.includes("tenth")
+    || tokens.some((token, index) => token === "4" && tokens[index + 1] === "divided" && tokens[index + 2] === "10");
+  const wrongValue = !hasTenths && [40, 4].some((value) => nearby(tokens, "equals", String(value), 2));
+  if (rejectsSame && !saysSame) return mismatch();
+  if (wrongValue) return mismatch();
+  if (saysSame && hasTenths) return match();
+  return review();
+}
+
+function checkFactorsOf28({ tokens }) {
+  const rejectsClaim = hasRejection(tokens);
+  const agreesClaim = hasAgreement(tokens) && !rejectsClaim;
+  const mentionsFactors = tokens.includes("factors") || tokens.includes("factor");
+  const mentionsMultiply = tokens.includes("multiply") || tokens.includes("multiplied") || tokens.includes("times");
+  const listsFactors = [1, 2, 4, 7, 14, 28].filter((value) => affirmed(tokens, value)).length >= 3;
+  if (agreesClaim && !listsFactors) return mismatch();
+  if (rejectsClaim && (mentionsFactors || mentionsMultiply) && (listsFactors || mentionsFactors)) return match();
+  if (rejectsClaim && listsFactors) return match();
+  if (rejectsClaim || listsFactors || mentionsFactors) return review();
+  return review();
+}
+
+function checkAddThree({ tokens }) {
+  const says19 = affirmed(tokens, 19);
+  const saysAdd3 = (tokens.includes("add") || tokens.includes("plus") || tokens.includes("adding")) && affirmed(tokens, 3);
+  const saysCountBy3 = tokens.includes("count") && affirmed(tokens, 3);
+  const wrongNext = [20, 22, 18, 21, 16].some((value) => !says19 && affirmed(tokens, value));
+  const times3 = (tokens.includes("times") || tokens.includes("multiply") || tokens.includes("multiplied")) && !saysAdd3;
+  if (wrongNext || (times3 && !says19 && !saysAdd3)) return mismatch();
+  if (says19 && (saysAdd3 || saysCountBy3)) return match();
+  if (says19 || saysAdd3 || saysCountBy3) return review();
+  return review();
+}
+

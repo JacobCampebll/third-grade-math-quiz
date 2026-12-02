@@ -22,6 +22,10 @@ export function canonical(question, raw) {
   }
   if (question.kind === "written") return canonicalWritten(raw);
   if (question.kind === "words") return canonicalWords(raw);
+  if (question.kind === "lesson") {
+    const text = String(raw ?? "").trim().toLowerCase();
+    return text === "seen" || text === "ok" ? "seen" : null;
+  }
   return null;
 }
 
@@ -97,7 +101,7 @@ export function nextIndex(state, questions) {
 }
 
 export function isScored(question) {
-  return question.kind !== "written";
+  return question.kind !== "written" && question.kind !== "lesson";
 }
 
 export function scoreState(state, questions) {
