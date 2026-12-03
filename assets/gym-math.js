@@ -49,6 +49,18 @@ export const TRACKS = [
     icon: "📐",
     levels: ["Time, same hour", "Perimeter", "Area", "Time past the hour", "Missing sides", "Rounding and coins"],
   },
+  {
+    id: "place",
+    name: "Big Numbers",
+    icon: "🔢",
+    levels: ["What a digit is worth", "Rounding to 10 and 100", "Expanded form", "1,000 more, rounding to 1,000", "Tens and hundreds inside a number", "Comparing decimals"],
+  },
+  {
+    id: "logic",
+    name: "Brain Teasers",
+    icon: "🧠",
+    levels: ["Mystery number clues", "Sum and difference", "Age puzzles", "Heads and legs", "Counting combinations", "Working backward"],
+  },
 ];
 
 const NAMES = ["Maya", "Leo", "Ava", "Noah", "Zoe", "Eli", "Ruby", "Owen", "Nora", "Sam"];
@@ -904,7 +916,203 @@ function measure(level, rng) {
   );
 }
 
-const MAKERS = { multiply, divide, addsub, fractions, stories, patterns, measure };
+const PLACE_NAMES = ["ones", "tens", "hundreds", "thousands", "ten thousands"];
+
+function distinctDigits(rng, count) {
+  const digits = shuffle(rng, [1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, count);
+  return digits;
+}
+
+function place(level, rng) {
+  if (level === 1) {
+    const digits = distinctDigits(rng, int(rng, 3, 4));
+    const number = Number(digits.join(""));
+    const at = int(rng, 0, digits.length - 1);
+    const power = digits.length - 1 - at;
+    const value = digits[at] * 10 ** power;
+    return num(
+      `What is the digit ${digits[at]} worth in ${fmt(number)}?`,
+      value,
+      `Find which place the ${digits[at]} sits in: ones, tens, hundreds, or thousands.`,
+      `The ${digits[at]} is in the ${PLACE_NAMES[power]} place, so it is worth ${fmt(value)}.`,
+    );
+  }
+  if (level === 2) {
+    const toTen = rng() < 0.5;
+    const unit = toTen ? 10 : 100;
+    let number = toTen ? int(rng, 12, 989) : int(rng, 110, 9890);
+    if (number % unit === 0) number += toTen ? 3 : 30;
+    if (number % unit === unit / 2) number += 1;
+    const answer = Math.round(number / unit) * unit;
+    const low = Math.floor(number / unit) * unit;
+    return num(
+      `Round ${fmt(number)} to the nearest ${unit === 10 ? "ten" : "hundred"}.`,
+      answer,
+      `${fmt(number)} is between ${fmt(low)} and ${fmt(low + unit)}. Which one is it closer to?`,
+      `${fmt(number)} is between ${fmt(low)} and ${fmt(low + unit)}. It is closer to ${fmt(answer)}.`,
+    );
+  }
+  if (level === 3) {
+    const digits = distinctDigits(rng, int(rng, 4, 5));
+    const drop = int(rng, 1, digits.length - 1);
+    const parts = digits.map((digit, index) => (index === drop ? 0 : digit * 10 ** (digits.length - 1 - index)));
+    const shown = parts.filter((part) => part > 0);
+    const total = parts.reduce((sum, part) => sum + part, 0);
+    return num(
+      `What number is ${shown.map(fmt).join(" + ")}?`,
+      total,
+      "One place has nothing in it. That place needs a zero.",
+      `There are no ${PLACE_NAMES[digits.length - 1 - drop]}, so that place gets a 0. The number is ${fmt(total)}.`,
+    );
+  }
+  if (level === 4) {
+    if (rng() < 0.5) {
+      const jump = pick(rng, [1000, 100, 10000]);
+      const more = rng() < 0.5;
+      const number = int(rng, 11, 89) * 1000 + int(rng, 1, 999);
+      const answer = more ? number + jump : number - jump;
+      return num(
+        `What is ${fmt(jump)} ${more ? "more" : "less"} than ${fmt(number)}?`,
+        answer,
+        `Only the ${PLACE_NAMES[String(jump).length - 1]} digit needs to change, unless it rolls over.`,
+        `${fmt(number)} ${more ? "+" : "−"} ${fmt(jump)} = ${fmt(answer)}.`,
+      );
+    }
+    let number = int(rng, 1100, 98900);
+    if (number % 1000 === 0) number += 250;
+    if (number % 1000 === 500) number += 20;
+    const answer = Math.round(number / 1000) * 1000;
+    const low = Math.floor(number / 1000) * 1000;
+    return num(
+      `Round ${fmt(number)} to the nearest thousand.`,
+      answer,
+      `Look at the hundreds digit. 5 or more rounds up. It is between ${fmt(low)} and ${fmt(low + 1000)}.`,
+      `${fmt(number)} is between ${fmt(low)} and ${fmt(low + 1000)}. It is closer to ${fmt(answer)}.`,
+    );
+  }
+  if (level === 5) {
+    const tens = rng() < 0.5;
+    const unit = tens ? 10 : 100;
+    const count = tens ? int(rng, 12, 980) : int(rng, 12, 480);
+    const number = count * unit;
+    return num(
+      `How many ${tens ? "tens" : "hundreds"} are in ${fmt(number)}?`,
+      count,
+      `Think: what times ${unit} makes ${fmt(number)}? Dividing by ${unit} drops ${tens ? "one zero" : "two zeros"}.`,
+      `${fmt(count)} × ${unit} = ${fmt(number)}, so there are ${fmt(count)} ${tens ? "tens" : "hundreds"}.`,
+    );
+  }
+  const whole = int(rng, 0, 9);
+  const [a, b, c] = distinctDigits(rng, 3);
+  const values = [...new Set([
+    whole + a / 10,
+    whole + a / 10 + b / 100,
+    whole + b / 10,
+    whole + c / 100,
+    whole + b / 10 + a / 100,
+  ].map((value) => value.toFixed(2).replace(/0$/, "")))].slice(0, 4);
+  const biggest = rng() < 0.5;
+  const sorted = values.slice().sort((left, right) => Number(left) - Number(right));
+  const right = biggest ? sorted[sorted.length - 1] : sorted[0];
+  return choose(
+    rng,
+    `Which number is the ${biggest ? "greatest" : "smallest"}: ${values.join(", ")}?`,
+    right,
+    values.filter((value) => value !== right),
+    "Line up the decimal points. Compare the tenths first, then the hundredths. A longer number is not always bigger.",
+    `Compare tenths first, then hundredths. From smallest to greatest: ${sorted.join(", ")}.`,
+  );
+}
+
+function logic(level, rng) {
+  if (level === 1) {
+    const factor = int(rng, 6, 9);
+    const answer = factor * int(rng, 2, 11);
+    const below = int(rng, 1, factor - 2);
+    const above = int(rng, 1, factor - 1 - below);
+    return num(
+      `I am a number between ${answer - below - 1} and ${answer + above + 1}. You say me when you count by ${factor}s. What number am I?`,
+      answer,
+      `Count by ${factor}s until you land between the two numbers.`,
+      `${factor} × ${answer / factor} = ${answer}, and ${answer} is the only number in that range you say when counting by ${factor}s.`,
+    );
+  }
+  if (level === 2) {
+    const small = int(rng, 3, 30);
+    const gap = int(rng, 2, 12);
+    const big = small + gap;
+    const askBig = rng() < 0.5;
+    return num(
+      `Two numbers add up to ${small + big}. One is ${gap} more than the other. What is the ${askBig ? "bigger" : "smaller"} number?`,
+      askBig ? big : small,
+      `Take away the extra ${gap} first. Then split what is left into two equal parts.`,
+      `${small + big} − ${gap} = ${small * 2}, and half of that is ${small}. The numbers are ${small} and ${big}.`,
+    );
+  }
+  if (level === 3) {
+    const [older, younger] = shuffle(rng, NAMES).slice(0, 2);
+    const times = int(rng, 2, 5);
+    const young = int(rng, 2, 9);
+    const old = young * times;
+    const askOld = rng() < 0.6;
+    return num(
+      `${older} is ${times} times as old as ${younger}. Their ages add up to ${old + young}. How old is ${askOld ? older : younger}?`,
+      askOld ? old : young,
+      `Picture ${younger} as 1 block and ${older} as ${times} blocks. That is ${times + 1} equal blocks in all.`,
+      `There are ${times + 1} equal parts. ${old + young} ÷ ${times + 1} = ${young}, so ${younger} is ${young} and ${older} is ${old}.`,
+    );
+  }
+  if (level === 4) {
+    const [two, four] = pick(rng, [["chickens", "cows"], ["ducks", "goats"], ["birds", "dogs"], ["bikes", "wagons"]]);
+    const part = two === "bikes" ? "wheels" : "legs";
+    const fours = int(rng, 2, 9);
+    const twos = int(rng, 2, 9);
+    const heads = fours + twos;
+    const total = fours * 4 + twos * 2;
+    const askFour = rng() < 0.5;
+    return num(
+      `There are ${heads} ${two} and ${four} in all. Together they have ${total} ${part}. How many are ${askFour ? four : two}?`,
+      askFour ? fours : twos,
+      `Pretend all ${heads} are ${two}. That makes ${heads * 2} ${part}. Each ${four.slice(0, -1)} adds 2 more.`,
+      `If all were ${two}, there would be ${heads * 2} ${part}. The extra ${total - heads * 2} ${part} come from ${fours} ${four}. That leaves ${twos} ${two}.`,
+    );
+  }
+  if (level === 5) {
+    const name = pick(rng, NAMES);
+    if (rng() < 0.6) {
+      const sets = shuffle(rng, [["shirts", int(rng, 2, 6)], ["pairs of pants", int(rng, 2, 5)], ["hats", int(rng, 2, 4)], ["pairs of shoes", int(rng, 2, 3)]]).slice(0, int(rng, 2, 3));
+      const total = sets.reduce((product, [, count]) => product * count, 1);
+      const list = sets.map(([label, count]) => `${count} ${label}`);
+      const listed = list.length === 2 ? list.join(" and ") : `${list[0]}, ${list[1]}, and ${list[2]}`;
+      return num(
+        `${name} has ${listed}. How many different outfits can ${name} make using one of each?`,
+        total,
+        "Each choice of one thing can go with every choice of the next. Multiply the numbers.",
+        `${sets.map(([, count]) => count).join(" × ")} = ${total} outfits.`,
+      );
+    }
+    const people = int(rng, 4, 9);
+    const total = (people * (people - 1)) / 2;
+    return num(
+      `${people} friends meet. Each one shakes hands once with every other friend. How many handshakes is that?`,
+      total,
+      `The first friend shakes ${people - 1} hands. The next has ${people - 2} new ones. Keep going down to 1 and add.`,
+      `${Array.from({ length: people - 1 }, (_, index) => people - 1 - index).join(" + ")} = ${total} handshakes.`,
+    );
+  }
+  const start = int(rng, 3, 12);
+  const times = int(rng, 2, 9);
+  const plus = int(rng, 3, 25);
+  const doubled = (start * times + plus) * 2;
+  return num(
+    `I think of a number. I multiply it by ${times}, add ${plus}, and then double it. I get ${doubled}. What was my number?`,
+    start,
+    "Work backward. Undo the last step first: halve, then subtract, then divide.",
+    `${doubled} ÷ 2 = ${start * times + plus}. ${start * times + plus} − ${plus} = ${start * times}. ${start * times} ÷ ${times} = ${start}.`,
+  );
+}
+
+const MAKERS = { multiply, divide, addsub, fractions, stories, patterns, measure, place, logic };
 
 export function clampLevel(level) {
   const value = Math.round(Number(level));

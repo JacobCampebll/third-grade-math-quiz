@@ -33,7 +33,7 @@ import {
   saveQuizState,
   scoreState,
   setDraft,
-} from "./grade.js?v=study10";
+} from "./grade.js?v=study11";
 import {
   completionDates,
   describeStreak,
@@ -62,9 +62,9 @@ import {
   verifyPastedLink,
   writeActiveProfile,
 } from "./account.js?v=study7";
-import { playCue, soundsEnabled, writeSoundPref } from "./fun.js?v=study10";
+import { playCue, soundsEnabled, writeSoundPref } from "./fun.js?v=study11";
 
-import { MAX_LEVEL, TRACKS, makeQuestion } from "./gym-math.js?v=study10";
+import { MAX_LEVEL, TRACKS, makeQuestion } from "./gym-math.js?v=study11";
 import {
   DAILY_BONUS,
   finishSession,
@@ -76,13 +76,16 @@ import {
   planWords,
   rankFor,
   recordAnswer,
+  recordSprint,
   recordWord,
   saveGym,
   trackState,
   wordCounts,
-} from "./gym.js?v=study10";
-import { WORDS, wordQuestion } from "./words.js?v=study10";
-import { PASSAGE_SETS } from "./passages.js?v=study10";
+} from "./gym.js?v=study11";
+import { WORDS, wordQuestion } from "./words.js?v=study11";
+import { KINGDOM_COLS, KINGDOM_ROWS, kingdomFor, newPieces } from "./kingdom.js?v=study11";
+import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study11";
+import { PASSAGE_SETS } from "./passages.js?v=study11";
 import {
   LESSONS_SEEN_KEY,
   answerCousin,
@@ -93,7 +96,7 @@ import {
   skillTitle,
   skillsInQuestions,
   unseenSkills,
-} from "./lessons.js?v=study10";
+} from "./lessons.js?v=study11";
 
 const SETS = {
   r1: { id: "r1", subject: "Math", title: "Math quiz", eyebrow: "Round 1", storageKey: "g3-math-quiz-v1", questions: ROUND1, intro: "24 questions about multiplication. No timer. One question at a time.", passage: "" },
@@ -151,6 +154,7 @@ let party = false;
 let streakSeeded = false;
 let gymData = loadGym(localStorage);
 let gym = null;
+let sprint = null;
 let fxTimer = 0;
 let fxStamp = 0;
 const account = {
@@ -266,6 +270,7 @@ function renderHome() {
       soundButton(),
     ]),
     el("div", { class: "home-stats" }, [streakBadge(), rankCard()]),
+    kingdomPanel(gymData.stars),
     tile({
       attrs: { "data-daily": dailyDone ? "done" : "ready" },
       tone: dailyDone ? "green" : "yellow",
@@ -278,7 +283,7 @@ function renderHome() {
     }),
     el("h2", {}, "Brain Gym"),
     el("p", { class: "section-note" }, "Never runs out. It gets harder as you get better."),
-    el("div", { class: "cards two" }, [
+    el("div", { class: "cards" }, [
       tile({
         attrs: { "data-gym": "math" },
         tone: "orange",
@@ -296,6 +301,15 @@ function renderHome() {
         name: "Word Gym",
         note: `${words.mastered} of ${words.total} mastered`,
         onClick: () => startGym("words"),
+      }),
+      tile({
+        attrs: { "data-sprint": "true" },
+        tone: "red",
+        art: symbolBrick("60", "red"),
+        kicker: "Beat the clock",
+        name: "Fact Sprint",
+        note: gymData.sprintBest ? `Best: ${gymData.sprintBest} in 60 seconds` : "60 seconds of × and ÷",
+        onClick: startSprint,
       }),
     ]),
     el("h2", {}, "Quizzes"),
@@ -365,6 +379,8 @@ const TRACK_LOOK = {
   stories: { tone: "purple", mark: "?" },
   patterns: { tone: "teal", mark: "1 2 3" },
   measure: { tone: "yellow", mark: "cm" },
+  place: { tone: "blue", mark: "1,000" },
+  logic: { tone: "purple", mark: "!?" },
 };
 
 function renderGymHome() {
@@ -407,7 +423,7 @@ function startGym(mode, trackId = "") {
     : mode === "words" ? planWords(8) : planTrack(trackId, 8);
   const startLevels = {};
   for (const track of TRACKS) startLevels[track.id] = trackState(gymData, track.id).level;
-  gym = { mode, trackId, plan, pos: 0, question: null, picked: "", wrong: [], tries: 0, feedback: null, earned: 0, firstTry: 0, bonus: 0, startLevels, usedWords: [], seen: [], mastered: [] };
+  gym = { mode, trackId, plan, pos: 0, question: null, picked: "", wrong: [], tries: 0, feedback: null, earned: 0, firstTry: 0, bonus: 0, startLevels, startStars: gymData.stars, usedWords: [], seen: [], mastered: [] };
   loadGymQuestion();
   screen = "gym";
   render();
@@ -609,10 +625,160 @@ function renderGymDone() {
       ? `🎉 ${row.track.name}: Level ${row.from} → Level ${row.to}`
       : `${row.track.name}: Level ${row.to} for a little more practice`))) : "",
     gym.mastered.length ? el("p", { class: "hint" }, `Words mastered: ${gym.mastered.join(", ")}`) : "",
+    kingdomPanel(gymData.stars, gym.startStars),
     rankCard(),
     el("div", { class: "stack" }, [
       el("button", { class: "primary", type: "button", "data-gym-again": "true", onClick: () => startGym(gym.mode, gym.trackId) }, "Play again"),
       gym.mode === "track" ? el("button", { class: "secondary", type: "button", onClick: () => { screen = "gymhome"; render(); } }, "Pick another skill") : "",
+      el("button", { class: "secondary", type: "button", onClick: goHome }, "All subjects"),
+    ]),
+  ]);
+}
+
+// The kingdom picture. Pieces unlocked since `before` are named above it.
+function kingdomPanel(stars, before = null) {
+  const info = kingdomFor(stars);
+  const fresh = before == null ? [] : newPieces(before, stars);
+  const unit = 6;
+  const tall = 5;
+  const ground = 10;
+  const width = KINGDOM_COLS * unit;
+  const height = KINGDOM_ROWS * tall + ground;
+  const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, class: "kingdom-scene", role: "img", "aria-label": `Your kingdom has ${info.built.length} of ${info.total} pieces.` });
+  svg.append(svgEl("rect", { x: 0, y: 0, width, height, fill: "#cfe9ff" }));
+  svg.append(svgEl("rect", { x: 0, y: height - ground, width, height: ground, fill: "#2f9e52" }));
+  for (let col = 0; col < KINGDOM_COLS; col += 2) {
+    svg.append(svgEl("rect", { x: col * unit + 1.5, y: height - ground - 1.5, width: 3, height: 2, rx: 0.6, fill: "#2f9e52" }));
+  }
+  const freshIds = new Set(fresh.map((piece) => piece.id));
+  for (const piece of info.built.slice().sort((left, right) => left.layer - right.layer)) {
+    const group = svgEl("g", { class: freshIds.has(piece.id) ? "kingdom-piece fresh" : "kingdom-piece", "data-piece": piece.id });
+    const top = height - ground - (piece.lift + piece.rows.length) * tall;
+    piece.rows.forEach((row, rowIndex) => {
+      [...row].forEach((cell, col) => {
+        const color = BRICK[cell];
+        if (!color) return;
+        const x = (piece.x + col) * unit;
+        const y = top + rowIndex * tall;
+        group.append(svgEl("rect", { x, y, width: unit, height: tall, fill: color[0], stroke: color[1], "stroke-width": 0.4 }));
+      });
+    });
+    svg.append(group);
+  }
+  const caption = info.next
+    ? `Next: ${info.next.name}. ${info.toGo} more ${info.toGo === 1 ? "star" : "stars"}.`
+    : "Your kingdom is complete!";
+  return el("div", { class: "kingdom", "data-kingdom": String(info.built.length) }, [
+    el("div", { class: "kingdom-top" }, [
+      el("p", { class: "kingdom-title" }, "My Kingdom"),
+      el("p", { class: "kingdom-count" }, `${info.built.length} of ${info.total} built`),
+    ]),
+    fresh.length ? el("p", { class: "kingdom-new", "data-kingdom-new": fresh.map((piece) => piece.id).join(" ") }, `New: ${fresh.map((piece) => piece.name).join(", ")}!`) : "",
+    svg,
+    el("p", { class: "kingdom-next" }, caption),
+  ]);
+}
+
+function stopSprint() {
+  if (sprint?.timer) window.clearInterval(sprint.timer);
+  if (sprint) sprint.timer = 0;
+}
+
+function startSprint() {
+  stopSprint();
+  gymData = loadGym(localStorage);
+  sprint = { score: 0, misses: 0, typed: "", last: "", fx: "", question: sprintQuestion(), ends: Date.now() + SPRINT_SECONDS * 1000, timer: 0, result: null, startStars: gymData.stars };
+  sprint.timer = window.setInterval(sprintTick, 200);
+  screen = "sprint";
+  render();
+}
+
+function sprintLeft() {
+  return Math.max(0, Math.ceil((sprint.ends - Date.now()) / 1000));
+}
+
+function sprintTick() {
+  if (!sprint || screen !== "sprint") { stopSprint(); return; }
+  const left = sprintLeft();
+  const clock = document.querySelector("[data-sprint-clock]");
+  if (clock) clock.textContent = String(left);
+  const bar = document.querySelector("[data-sprint-bar]");
+  if (bar) bar.style.width = `${(left / SPRINT_SECONDS) * 100}%`;
+  if (left <= 0) finishSprint();
+}
+
+function finishSprint() {
+  stopSprint();
+  const stars = sprintStars(sprint.score);
+  gymData = loadGym(localStorage);
+  const saved = recordSprint(gymData, sprint.score, stars);
+  gymData = saved.gym;
+  saveGym(localStorage, gymData);
+  sprint.result = { stars, newBest: saved.newBest, best: saved.best };
+  if (sprint.score > 0) {
+    const update = recordPracticeDay(loadPracticeDays(localStorage), localDateString(new Date()));
+    if (update.added) seedPracticeDays(localStorage, update.days);
+  }
+  playCue(saved.newBest ? "party" : "right", localStorage);
+  screen = "sprintdone";
+  render();
+}
+
+function sprintPress(key) {
+  if (!sprint || screen !== "sprint" || sprintLeft() <= 0) return;
+  const step = sprintType(sprint.typed, key, sprint.question.answer);
+  sprint.typed = step.typed;
+  if (step.result) {
+    if (step.result === "right") sprint.score += 1;
+    else sprint.misses += 1;
+    sprint.fx = step.result;
+    sprint.last = step.result === "miss" ? sprint.question.fact : "";
+    playCue(step.result, localStorage);
+    sprint.question = sprintQuestion(Math.random, sprint.question.prompt);
+  }
+  render();
+}
+
+function renderSprint() {
+  const left = sprintLeft();
+  const fx = sprint.fx && motionOk() ? ` answer-${sprint.fx}` : "";
+  sprint.fx = "";
+  return el("section", { class: `card${fx}`, "data-screen": "sprint", "data-answer": sprint.question.answer, "data-score": String(sprint.score) }, [
+    el("div", { class: "top" }, [
+      el("p", { class: "eyebrow" }, "Fact Sprint"),
+      el("button", { type: "button", class: "text-button", onClick: goHome }, "Quit"),
+      el("p", { class: "count" }, `⭐ ${sprint.score} right`),
+    ]),
+    el("div", { class: "track sprint-track" }, [el("span", { "data-sprint-bar": "true", style: `width:${(left / SPRINT_SECONDS) * 100}%` })]),
+    el("p", { class: "sprint-clock" }, [el("span", { "data-sprint-clock": "true" }, String(left)), " seconds"]),
+    el("p", { class: "prompt sprint-prompt" }, `${sprint.question.prompt} = ?`),
+    el("div", { class: "digits", "aria-live": "polite" }, sprint.typed || " "),
+    el("p", { class: "sprint-last", "aria-live": "polite" }, sprint.last ? `Remember: ${sprint.last}` : " "),
+    el("div", { class: "keypad" }, numberKeys((key) => el("button", {
+      type: "button",
+      class: key === "delete" ? "key ghost" : "key",
+      onClick: () => sprintPress(key),
+    }, key === "delete" ? "Delete" : key))),
+  ]);
+}
+
+function renderSprintDone() {
+  const result = sprint.result;
+  return el("section", { class: "card", "data-screen": "sprintdone", "data-score": String(sprint.score) }, [
+    el("div", { class: "results-hero" }, [
+      mascot("cheer"),
+      el("div", {}, [
+        el("p", { class: "eyebrow" }, "Fact Sprint finished"),
+        el("h1", {}, `${sprint.score} right`),
+      ]),
+    ]),
+    result.newBest
+      ? el("p", { class: "status", "data-new-best": "true" }, "🏆 New best score!")
+      : el("p", { class: "lede" }, `Your best is ${result.best}. Can you beat it?`),
+    el("p", { class: "lede" }, result.stars ? `You earned ${result.stars} ${result.stars === 1 ? "star" : "stars"}.` : "Get 2 right to earn a star."),
+    kingdomPanel(gymData.stars, sprint.startStars),
+    el("div", { class: "stack" }, [
+      el("button", { class: "primary", type: "button", "data-sprint-again": "true", onClick: startSprint }, "Sprint again"),
       el("button", { class: "secondary", type: "button", onClick: goHome }, "All subjects"),
     ]),
   ]);
@@ -649,6 +815,7 @@ const BRICK = {
   w: ["#ffffff", "#c4cad6", "#1d2433"],
   s: ["#aab3c2", "#7b8597", "#1d2433"],
   k: ["#3b4354", "#1f2531", "#fff"],
+  n: ["#9a6a3a", "#6e4722", "#fff"],
 };
 
 const TONE_KEY = { red: "r", yellow: "y", blue: "b", green: "g", orange: "o", purple: "p", teal: "t", white: "w" };
@@ -887,6 +1054,8 @@ function goHome() {
   cancelFx();
   screen = "home";
   gym = null;
+  stopSprint();
+  sprint = null;
   practice = null;
   confirmErase = false;
   parentUnlocked = false;
@@ -1426,6 +1595,7 @@ function el(tag, attrs = {}, children = []) {
 function render() {
   const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent"].includes(screen);
   if ((screen === "gym" || screen === "gymdone") && !gym) screen = "home";
+  if ((screen === "sprint" || screen === "sprintdone") && !sprint) screen = "home";
   document.title = plain ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
   document.body.dataset.round = plain ? "home" : setId || "home";
   document.body.dataset.screen = screen;
@@ -1439,6 +1609,8 @@ function render() {
   else if (screen === "gymhome") shell.append(renderGymHome());
   else if (screen === "gym") shell.append(renderGym());
   else if (screen === "gymdone") shell.append(renderGymDone());
+  else if (screen === "sprint") shell.append(renderSprint());
+  else if (screen === "sprintdone") shell.append(renderSprintDone());
   else if (screen === "pin") shell.append(renderPin());
   else if (screen === "parent") shell.append(renderParent());
   else if (screen === "start") shell.append(renderStart());
@@ -2821,6 +2993,11 @@ function storyParagraph(line, mark) {
 }
 
 document.addEventListener("keydown", (event) => {
+  if (screen === "sprint" && sprint && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (/^\d$/.test(event.key)) sprintPress(event.key);
+    else if (event.key === "Backspace") sprintPress("delete");
+    return;
+  }
   if (screen !== "gym" || !gym || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.key === "Enter") {
     event.preventDefault();

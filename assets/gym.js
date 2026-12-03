@@ -29,7 +29,7 @@ export const RANKS = [
 ];
 
 export function blankGym() {
-  return { tracks: {}, words: {}, stars: 0, sessions: 0, dailyDone: "" };
+  return { tracks: {}, words: {}, stars: 0, sessions: 0, dailyDone: "", sprintBest: 0, sprintPlays: 0 };
 }
 
 function wholeNumber(value, fallback = 0) {
@@ -75,6 +75,8 @@ export function sanitizeGym(raw) {
   gym.stars = wholeNumber(raw.stars);
   gym.sessions = wholeNumber(raw.sessions);
   gym.dailyDone = isDay(raw.dailyDone) ? raw.dailyDone : "";
+  gym.sprintBest = wholeNumber(raw.sprintBest);
+  gym.sprintPlays = wholeNumber(raw.sprintPlays);
   return gym;
 }
 
@@ -163,6 +165,16 @@ export function finishSession(gym, { daily }, today) {
       dailyDone: daily ? today : gym.dailyDone,
     },
     bonus,
+  };
+}
+
+// Saves a finished Fact Sprint. stars is what the run earned.
+export function recordSprint(gym, score, stars) {
+  const best = Math.max(gym.sprintBest || 0, score);
+  return {
+    gym: { ...gym, stars: gym.stars + stars, sprintBest: best, sprintPlays: (gym.sprintPlays || 0) + 1 },
+    newBest: score > (gym.sprintBest || 0) && score > 0,
+    best,
   };
 }
 
