@@ -702,19 +702,76 @@ function badgeContext() {
   };
 }
 
+// Pictures for the badges. Each letter is one small brick.
+const BADGE_ART = {
+  shoe: ["......bb..", ".....bbb..", "bb..bbbb..", "bbbbbbbbbb", "bbbbbbbbbb", "wwwwwwwwww"],
+  rocket: ["...r...", "..rrr..", "..www..", "..wbw..", "..www..", ".rwwwr.", ".r.y.r."],
+  flame: ["...o...", "..oo...", "..ooo..", ".oooo.o", ".oyyooo", "ooyyyoo", "ooyyyoo", ".oyyyo."],
+  star: ["....y....", "...yyy...", "yyyyyyyyy", ".yyyyyyy.", "..yyyyy..", "..yyyyy..", ".yyy.yyy.", ".y.....y."],
+  stairs: ["......kr", "......k.", "....ssss", "....ssss", "..ssssss", "..ssssss", "ssssssss"],
+  mountain: ["....kr...", "....k....", "....w....", "...www...", "..sssss..", ".sssssss.", "sssssssss"],
+  shield: ["bbbybbb", "bbbybbb", "yyyyyyy", "bbbybbb", "bbbybbb", ".bbybb.", "..bbb..", "...b..."],
+  book: ["gggg.gggg", "gwwwgwwwg", "gwwwgwwwg", "gwwwgwwwg", "ggggggggg"],
+  bolt: ["...yyy", "..yyy.", ".yyy..", "yyyyyy", "..yyy.", ".yyy..", "yyy...", "yy...."],
+  crown: ["y...y...y", "yy.yyy.yy", "yyyyyyyyy", "yryybyyry", "yyyyyyyyy"],
+};
+
+// A badge is a brick with a picture window. A locked badge is a grey brick
+// with the picture as a shadow, so the shape hints at what it is.
+function badgeArt(badge, earned) {
+  const color = earned ? BRICK[badge.tone] || BRICK.b : ["#ddd7c9", "#bbb3a2", "#8d8676"];
+  const svg = svgEl("svg", { viewBox: "0 0 80 86", class: earned ? "badge-art" : "badge-art locked", "aria-hidden": "true", focusable: "false" });
+  for (const x of [16, 48]) {
+    svg.append(svgEl("rect", { x, y: 1, width: 16, height: 8, rx: 2.5, fill: color[0], stroke: color[1], "stroke-width": 1.2 }));
+  }
+  svg.append(svgEl("rect", { x: 2, y: 7, width: 76, height: 77, rx: 8, fill: color[0], stroke: color[1], "stroke-width": 1.4 }));
+  svg.append(svgEl("rect", { x: 4, y: 76, width: 72, height: 6, rx: 3, fill: color[1], opacity: 0.55 }));
+  const windowHeight = badge.label ? 46 : 60;
+  svg.append(svgEl("rect", { x: 9, y: 14, width: 62, height: windowHeight, rx: 6, fill: earned ? "#fff" : "#efeadf" }));
+  const rows = BADGE_ART[badge.art] || BADGE_ART.star;
+  const cols = Math.max(...rows.map((row) => row.length));
+  const cell = Math.min(54 / cols, (windowHeight - 8) / rows.length);
+  const left = 40 - (cols * cell) / 2;
+  const top = 14 + (windowHeight - rows.length * cell) / 2;
+  rows.forEach((row, rowIndex) => {
+    [...row].forEach((letter, col) => {
+      const brick = BRICK[letter];
+      if (!brick) return;
+      svg.append(svgEl("rect", {
+        x: left + col * cell,
+        y: top + rowIndex * cell,
+        width: cell,
+        height: cell,
+        fill: earned ? brick[0] : "#cfc8b8",
+        stroke: earned ? brick[1] : "#bbb3a2",
+        "stroke-width": 0.5,
+      }));
+    });
+  });
+  if (badge.label) {
+    const text = svgEl("text", { x: 40, y: 69, "text-anchor": "middle", "dominant-baseline": "central", "font-size": badge.label.length > 3 ? 12 : 14, "font-weight": 900, fill: color[2] });
+    text.textContent = badge.label;
+    svg.append(text);
+  }
+  return svg;
+}
+
 function badgeStrip() {
   const all = badgesFor(badgeContext());
   const earned = all.filter((badge) => badge.earned);
   return el("button", { type: "button", class: "badge-strip", "data-badges": String(earned.length), onClick: () => { screen = "badges"; render(); } }, [
     el("span", { class: "badge-strip-title" }, `Badges: ${earned.length} of ${all.length}`),
-    el("span", { class: "badge-strip-icons", "aria-hidden": "true" }, earned.length ? earned.slice(-8).map((badge) => badge.icon).join(" ") : "Tap to see what you can earn"),
+    el("span", { class: "badge-strip-icons", "aria-hidden": "true" }, earned.length ? earned.slice(-6).map((badge) => badgeArt(badge, true)) : "Tap to see what you can earn"),
   ]);
 }
 
 function newBadgeNote(beforeIds) {
   const fresh = newBadges(beforeIds || [], badgeContext());
   if (!fresh.length) return "";
-  return el("p", { class: "badge-new", "data-badge-new": fresh.map((badge) => badge.id).join(" ") }, `New badge: ${fresh.map((badge) => `${badge.icon} ${badge.name}`).join(", ")}!`);
+  return el("div", { class: "badge-new", "data-badge-new": fresh.map((badge) => badge.id).join(" ") }, [
+    el("span", { class: "badge-new-art", "aria-hidden": "true" }, fresh.map((badge) => badgeArt(badge, true))),
+    el("span", {}, `New badge: ${fresh.map((badge) => badge.name).join(", ")}!`),
+  ]);
 }
 
 function renderBadges() {
@@ -724,7 +781,7 @@ function renderBadges() {
     el("p", { class: "eyebrow" }, "Badges"),
     el("h1", {}, `${all.filter((badge) => badge.earned).length} of ${all.length} earned`),
     el("ul", { class: "badge-grid" }, all.map((badge) => el("li", { class: badge.earned ? "badge earned" : "badge", "data-badge": badge.id }, [
-      el("span", { class: "badge-icon", "aria-hidden": "true" }, badge.earned ? badge.icon : "🔒"),
+      el("span", { class: "badge-icon", "aria-hidden": "true" }, [badgeArt(badge, badge.earned)]),
       el("span", { class: "badge-name" }, badge.name),
       el("span", { class: "badge-how" }, badge.earned ? "Earned!" : badge.how),
     ]))),

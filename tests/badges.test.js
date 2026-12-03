@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { BADGES, badgesFor, earnedIds, newBadges } from "../assets/badges.js";
 import { KEEP_DAYS, blankGym, finishSession, focusSkills, loadGym, recordAnswer, recordSprint, recordWord, sanitizeGym, saveGym, weekSummary } from "../assets/gym.js";
 
+const quizSource = readFileSync(new URL("../assets/quiz.js", import.meta.url), "utf8");
+
 test("badges are earned from the numbers and never by default", () => {
   assert.equal(new Set(BADGES.map((badge) => badge.id)).size, BADGES.length);
   assert.deepEqual(earnedIds({}), []);
@@ -16,7 +18,10 @@ test("badges are earned from the numbers and never by default", () => {
   const everything = { stars: 5000, sessions: 9, sprintPlays: 9, dailyDone: true, bestStreak: 99, topLevel: 6, lowLevel: 6, wordsMastered: 96, wordsTotal: 96, sprintBest: 99, kingdomDone: true };
   assert.equal(earnedIds(everything).length, BADGES.length);
   for (const badge of badgesFor({})) {
-    assert.ok(badge.name.length > 2 && badge.how.length > 8 && badge.icon.length > 0, badge.id);
+    assert.ok(badge.name.length > 2 && badge.how.length > 8, badge.id);
+    assert.match(badge.art, /^[a-z]+$/, badge.id);
+    assert.match(badge.tone, /^[a-z]$/, badge.id);
+    assert.ok(new RegExp(`${badge.art}: \\[`).test(quizSource), `no picture for ${badge.art}`);
     assert.equal(badge.earned, false);
   }
   assert.deepEqual(newBadges(["first-steps"], { sessions: 1, dailyDone: true }).map((badge) => badge.id), ["daily-hero"]);
