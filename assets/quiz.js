@@ -33,7 +33,7 @@ import {
   saveQuizState,
   scoreState,
   setDraft,
-} from "./grade.js?v=study9";
+} from "./grade.js?v=study10";
 import {
   completionDates,
   describeStreak,
@@ -62,9 +62,9 @@ import {
   verifyPastedLink,
   writeActiveProfile,
 } from "./account.js?v=study7";
-import { playCue, soundsEnabled, writeSoundPref } from "./fun.js?v=study9";
+import { playCue, soundsEnabled, writeSoundPref } from "./fun.js?v=study10";
 
-import { MAX_LEVEL, TRACKS, makeQuestion } from "./gym-math.js?v=study9";
+import { MAX_LEVEL, TRACKS, makeQuestion } from "./gym-math.js?v=study10";
 import {
   DAILY_BONUS,
   finishSession,
@@ -80,9 +80,20 @@ import {
   saveGym,
   trackState,
   wordCounts,
-} from "./gym.js?v=study9";
-import { WORDS, wordQuestion } from "./words.js?v=study9";
-import { PASSAGE_SETS } from "./passages.js?v=study9";
+} from "./gym.js?v=study10";
+import { WORDS, wordQuestion } from "./words.js?v=study10";
+import { PASSAGE_SETS } from "./passages.js?v=study10";
+import {
+  LESSONS_SEEN_KEY,
+  answerCousin,
+  lessonFor,
+  loadSeen,
+  planMissFollowUp,
+  rememberSeen,
+  skillTitle,
+  skillsInQuestions,
+  unseenSkills,
+} from "./lessons.js?v=study10";
 
 const SETS = {
   r1: { id: "r1", subject: "Math", title: "Math quiz", eyebrow: "Round 1", storageKey: "g3-math-quiz-v1", questions: ROUND1, intro: "24 questions about multiplication. No timer. One question at a time.", passage: "" },
@@ -124,6 +135,8 @@ let state = blankState();
 let screen = "home";
 let index = 0;
 let practice = null;
+let learn = null;
+let reteach = null;
 let confirmErase = false;
 let returnScreen = "home";
 let parentUnlocked = false;
@@ -726,15 +739,18 @@ function renderMath() {
     el("p", { class: "eyebrow" }, "Math"),
     el("h1", {}, "Choose a tower"),
     el("p", {}, "Older rounds stay saved. Starting a new one does not erase them."),
-    el("div", { class: "cards two" }, [SETS.r1, SETS.r2, SETS.r3, SETS.r4].map((set, index) => tile({
-      attrs: { "data-round-id": set.id },
-      tone: ROUND_LOOK[set.id].tone,
-      art: symbolBrick(String(index + 1), ROUND_LOOK[set.id].tone),
-      kicker: ROUND_LOOK[set.id].fun,
-      name: set.eyebrow,
-      note: peek(set),
-      onClick: () => openSet(set),
-    }))),
+    el("div", { class: "cards two" }, [SETS.r1, SETS.r2, SETS.r3, SETS.r4].map((set, index) => el("div", { class: "set-area", "data-set-area": set.id }, [
+      tile({
+        attrs: { "data-round-id": set.id },
+        tone: ROUND_LOOK[set.id].tone,
+        art: symbolBrick(String(index + 1), ROUND_LOOK[set.id].tone),
+        kicker: ROUND_LOOK[set.id].fun,
+        name: set.eyebrow,
+        note: peek(set),
+        onClick: () => openSet(set),
+      }),
+      learnItButton(set, "math"),
+    ]))),
     el("div", { class: "stack" }, [
       el("button", { type: "button", class: "secondary", onClick: goHome }, "All subjects"),
     ]),
@@ -808,7 +824,7 @@ function saveState() {
   if (set) rememberSnapshot(localStorage, snapshotFromState(set, state, new Date().toISOString()));
 }
 
-function openSet(set) {
+function useSet(set) {
   QUESTIONS = set.questions;
   storageKey = set.storageKey;
   roundLabel = set.eyebrow;
@@ -817,12 +833,45 @@ function openSet(set) {
   passageText = set.passage || "";
   passageTitle = set.passageTitle || "";
   setId = set.id;
-  party = false;
   state = loadQuizState(localStorage, QUESTIONS, storageKey);
+}
+
+function openSet(set) {
+  useSet(set);
+  party = false;
   index = Math.min(nextIndex(state, QUESTIONS), Math.max(QUESTIONS.length - 1, 0));
   screen = isComplete(state, QUESTIONS) ? "results" : stateHasProgress(state) ? "question" : "start";
   practice = null;
   confirmErase = false;
+  learn = null;
+  reteach = null;
+  render();
+}
+
+function learnItButton(set, back) {
+  return el("button", {
+    type: "button",
+    class: "secondary learn-it",
+    "data-learn": set.id,
+    onClick: () => openLearnMenu(set, back),
+  }, "Learn it");
+}
+
+function openLearnMenu(set, back) {
+  cancelFx();
+  useSet(set);
+  party = false;
+  practice = null;
+  confirmErase = false;
+  reteach = null;
+  learn = { back, origin: "menu", hint: 0, picked: "", feedback: null };
+  screen = "learn";
+  render();
+}
+
+function openLessonsHere() {
+  learn = { back: screen, origin: "header", hint: 0, picked: "", feedback: null };
+  screen = "learn";
   render();
 }
 
@@ -843,6 +892,8 @@ function goHome() {
   parentUnlocked = false;
   party = false;
   celebration = null;
+  learn = null;
+  reteach = null;
   render();
 }
 
@@ -1393,6 +1444,11 @@ function render() {
   else if (screen === "start") shell.append(renderStart());
   else if (screen === "results") shell.append(renderResults());
   else if (screen === "practice") shell.append(renderPractice());
+  else if (screen === "learn") shell.append(renderLearnMenu());
+  else if (screen === "learn-example") shell.append(renderLearnExample());
+  else if (screen === "learn-turn") shell.append(renderLearnTurn());
+  else if (screen === "learn-offer") shell.append(renderLearnOffer());
+  else if (screen === "reteach") shell.append(renderReteach());
   else shell.append(renderQuestion());
   shell.append(el("p", { class: "visually-hidden", "data-fx-live": "true", "aria-live": "polite" }));
   if (party && (screen === "results" || screen === "gymdone")) shell.append(renderParty());
@@ -1411,6 +1467,7 @@ function renderStart() {
   if (finished) {
     actions.push(el("button", { class: "primary", type: "button", onClick: () => { screen = "results"; render(); } }, "See the saved score"));
   }
+  actions.push(el("button", { class: "secondary learn-it", type: "button", "data-learn": setId, onClick: openLessonsHere }, "Learn it"));
   if (!finished) {
     actions.push(el("button", { class: answered ? "secondary" : "primary", type: "button", onClick: startFresh }, answered ? `Start ${roundLabel} over` : `Start ${roundLabel}`));
   }
@@ -1434,7 +1491,15 @@ function startFresh() {
   saveState();
   index = 0;
   practice = null;
-  screen = "question";
+  reteach = null;
+  const unseen = unseenSkills(QUESTIONS, loadSeen(localStorage));
+  if (unseen.length) {
+    learn = { back: "learn-offer", origin: "offer", hint: 0, picked: "", feedback: null };
+    screen = "learn-offer";
+  } else {
+    learn = null;
+    screen = "question";
+  }
   render();
 }
 
@@ -1493,6 +1558,7 @@ function header() {
   return el("div", {}, [
     el("div", { class: "top" }, [
       el("p", { class: "eyebrow" }, roundLabel),
+      el("button", { type: "button", class: "text-button", "data-learn": setId, onClick: openLessonsHere }, "Learn it"),
       el("button", { type: "button", class: "text-button", onClick: goHome }, "All subjects"),
       el("p", { class: "count" }, `Question ${index + 1} of ${QUESTIONS.length}`),
     ]),
@@ -1666,6 +1732,37 @@ function submitGraded(question, raw) {
   } else if (finishNow) {
     playCue("tap", localStorage);
   }
+  if (miss) {
+    const plan = planMissFollowUp(question);
+    if (plan) {
+      reteach = {
+        plan,
+        picked: "",
+        feedback: null,
+        phase: "card",
+        nextIndex: Math.min(index + 1, QUESTIONS.length - 1),
+        goResults: Boolean(finishNow),
+        party: Boolean(finishNow),
+      };
+      const show = () => {
+        screen = "reteach";
+        render();
+      };
+      const waitForCard = motionOk() ? 320 : 0;
+      if (waitForCard === 0) {
+        show();
+        return;
+      }
+      document.querySelectorAll("#app button").forEach((button) => { button.disabled = true; });
+      const stamp = ++fxStamp;
+      fxTimer = window.setTimeout(() => {
+        if (stamp !== fxStamp) return;
+        fxTimer = 0;
+        show();
+      }, waitForCard);
+      return;
+    }
+  }
   const wait = !motionOk() || (!right && !miss) ? 0 : right ? 720 : 320;
   if (wait === 0) {
     advance();
@@ -1716,6 +1813,7 @@ function renderResults() {
     el("p", { class: "lede", "data-score": `${score.correct}/${score.total}` }, score.writtenTotal ? `Scored answers, out of ${score.total}. Written sentences do not change this number.` : `Scored answers, out of ${score.total}.`),
     el("div", { class: "stack" }, [
       el("button", { class: "primary", type: "button", onClick: startPractice }, "Practice these questions"),
+      el("button", { class: "secondary learn-it", type: "button", "data-learn": setId, onClick: openLessonsHere }, "Learn it"),
       el("button", { class: "secondary", type: "button", onClick: () => { confirmErase = !confirmErase; render(); } }, "Erase saved score and start over"),
       el("button", { class: "secondary", type: "button", onClick: goHome }, "All subjects"),
     ]),
@@ -2147,6 +2245,557 @@ function baskets() {
       el("tr", {}, [el("td", {}, "6"), el("td", {}, "?")]),
     ]),
   ]);
+}
+
+function renderLearnMenu() {
+  const skills = skillsInQuestions(QUESTIONS);
+  return el("section", { class: "card", "data-screen": "learn", "data-set": setId, "data-seen-key": LESSONS_SEEN_KEY }, [
+    el("p", { class: "eyebrow" }, roundLabel),
+    el("h1", {}, "Learn it"),
+    el("p", { class: "lede" }, "Pick a skill. You get a picture example, then one try with hints."),
+    el("div", { class: "stack" }, skills.map((skill) => el("button", {
+      type: "button",
+      class: "secondary learn-skill",
+      "data-skill": skill,
+      onClick: () => openLesson(skill),
+    }, skillTitle(skill)))),
+    el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "primary", onClick: closeLearn }, "Back"),
+    ]),
+  ]);
+}
+
+function openLesson(skill) {
+  learn = { ...(learn || { back: "learn" }), skill, hint: 0, picked: "", feedback: null };
+  screen = "learn-example";
+  render();
+}
+
+function closeLearn() {
+  const back = learn?.back || "start";
+  learn = null;
+  screen = ["home", "math", "start", "question", "results", "learn-offer"].includes(back) ? back : "start";
+  render();
+}
+
+function renderLearnExample() {
+  const lesson = lessonFor(learn?.skill);
+  if (!lesson) return renderLearnMenu();
+  return el("section", { class: "card", "data-screen": "learn-example", "data-skill": lesson.skill }, [
+    el("p", { class: "eyebrow" }, "Picture example"),
+    el("h1", {}, lesson.title),
+    el("p", { class: "prompt" }, lesson.example.headline),
+    renderLessonVisual(lesson.example.visual),
+    el("ol", { class: "lesson-steps" }, lesson.example.steps.map((step) => el("li", {}, step))),
+    el("div", { class: "stack" }, [
+      el("button", { class: "primary", type: "button", "data-your-turn": "true", onClick: beginYourTurn }, "Your turn"),
+      el("button", { class: "secondary", type: "button", onClick: () => { screen = learn.back === "learn-offer" ? "learn-offer" : "learn"; render(); } }, learn.back === "learn-offer" ? "More lessons" : "All skills"),
+    ]),
+  ]);
+}
+
+function beginYourTurn() {
+  rememberSeen(localStorage, learn.skill);
+  learn.hint = 0;
+  learn.picked = "";
+  learn.feedback = null;
+  screen = "learn-turn";
+  render();
+}
+
+function renderLearnTurn() {
+  const lesson = lessonFor(learn?.skill);
+  if (!lesson) return renderLearnMenu();
+  const question = lesson.guided.question;
+  const hints = lesson.guided.hints.slice(0, learn.hint);
+  const feedback = learn.feedback;
+  const actions = [];
+  if (feedback) {
+    if (learn.back === "question") actions.push(el("button", { class: "primary", type: "button", onClick: closeLearn }, "Back to the quiz"));
+    else if (learn.back === "results") actions.push(el("button", { class: "primary", type: "button", onClick: closeLearn }, "Back to the score"));
+    else if (!isComplete(state, QUESTIONS)) actions.push(el("button", { class: "primary", type: "button", "data-start-questions": "true", onClick: startQuestions }, "Start the questions"));
+    else actions.push(el("button", { class: "primary", type: "button", onClick: closeLearn }, "Back"));
+    actions.push(el("button", {
+      class: "secondary",
+      type: "button",
+      onClick: () => { screen = learn.back === "learn-offer" ? "learn-offer" : "learn"; render(); },
+    }, learn.back === "learn-offer" ? "More lessons" : "All skills"));
+  } else {
+    actions.push(el("button", {
+      class: "secondary",
+      type: "button",
+      "data-show-hint": "true",
+      disabled: learn.hint >= lesson.guided.hints.length ? "true" : null,
+      onClick: () => { learn.hint += 1; render(); },
+    }, learn.hint >= lesson.guided.hints.length ? "All hints are showing" : "Show a hint"));
+    actions.push(el("button", {
+      class: "primary",
+      type: "button",
+      "data-submit": "true",
+      disabled: canonical(question, learn.picked) ? null : "true",
+      onClick: gradeLearn,
+    }, "Check"));
+    actions.push(el("button", { class: "secondary", type: "button", onClick: () => { screen = "learn-example"; render(); } }, "See the example"));
+  }
+  const media = lessonMedia(question);
+  const storyFirst = question.visual?.type === "story" || (!question.visual && question.passage);
+  return el("section", { class: "card", "data-screen": "learn-turn", "data-skill": lesson.skill, "data-hints": String(learn.hint) }, [
+    el("p", { class: "eyebrow" }, "Your turn"),
+    el("h1", {}, lesson.title),
+    storyFirst ? media : "",
+    el("p", { class: "prompt" }, question.prompt),
+    storyFirst ? "" : media,
+    hints.length ? el("ol", { class: "hint-list" }, hints.map((hint) => el("li", {}, hint))) : "",
+    draftControls(question, learn.picked, Boolean(feedback), (value) => { learn.picked = value; render(); }),
+    feedback ? practiceResult(question, feedback) : "",
+    el("div", { class: "stack" }, actions),
+  ]);
+}
+
+function gradeLearn() {
+  const question = lessonFor(learn.skill).guided.question;
+  const result = answerCousin(question, learn.picked);
+  if (!result.ok) return;
+  learn.feedback = result;
+  if (result.correct) playCue("right", localStorage);
+  else playCue("miss", localStorage);
+  render();
+}
+
+function startQuestions() {
+  learn = null;
+  reteach = null;
+  if (isComplete(state, QUESTIONS)) {
+    screen = "results";
+    render();
+    return;
+  }
+  index = Math.min(nextIndex(state, QUESTIONS), Math.max(QUESTIONS.length - 1, 0));
+  screen = "question";
+  render();
+}
+
+function renderLearnOffer() {
+  const unseen = unseenSkills(QUESTIONS, loadSeen(localStorage));
+  if (!unseen.length) {
+    screen = "question";
+    document.body.dataset.screen = "question";
+    return renderQuestion();
+  }
+  const start = el("button", { class: "primary", type: "button", "data-start-questions": "true", onClick: startQuestions }, "Start the questions");
+  return el("section", { class: "card", "data-screen": "learn-offer", "data-set": setId }, [
+    el("p", { class: "eyebrow" }, roundLabel),
+    el("h1", {}, "Learn it first?"),
+    el("p", { class: "lede" }, "These skills are new on this iPad. Learn one, or start the questions."),
+    start,
+    el("div", { class: "stack" }, unseen.map((skill) => el("button", {
+      type: "button",
+      class: "secondary learn-skill",
+      "data-skill": skill,
+      onClick: () => openLesson(skill),
+    }, `Learn ${skillTitle(skill)}`))),
+    el("button", { class: "primary", type: "button", onClick: startQuestions }, "Start the questions"),
+  ]);
+}
+
+function renderReteach() {
+  if (!reteach?.plan) {
+    screen = "question";
+    return renderQuestion();
+  }
+  if (reteach.phase === "cousin") return renderCousin();
+  const recap = reteach.plan.recap;
+  const score = scoreState(state, QUESTIONS);
+  return el("section", { class: "card", "data-screen": "reteach", "data-skill": reteach.plan.skill }, [
+    el("p", { class: "eyebrow" }, "Let's look again"),
+    el("h1", {}, recap.title),
+    el("p", { class: "status", "data-score-hold": `${score.correct}/${score.total}` }, "Your score stays the same. This is a quick look back."),
+    el("p", { class: "prompt" }, recap.headline),
+    renderLessonVisual(recap.visual),
+    el("ol", { class: "lesson-steps" }, recap.steps.map((step) => el("li", {}, step))),
+    el("div", { class: "stack" }, [
+      el("button", { class: "primary", type: "button", "data-reteach-next": "true", onClick: () => { reteach.phase = "cousin"; render(); } }, "Try a similar one"),
+    ]),
+  ]);
+}
+
+function renderCousin() {
+  const question = reteach.plan.cousin;
+  const score = scoreState(state, QUESTIONS);
+  const feedback = reteach.feedback;
+  const media = lessonMedia(question);
+  const storyFirst = question.visual?.type === "story" || (!question.visual && question.passage);
+  return el("section", { class: "card", "data-screen": "cousin", "data-skill": question.skill, "data-kind": question.kind }, [
+    el("p", { class: "eyebrow" }, "Similar question"),
+    el("p", { class: "status", "data-score-hold": `${score.correct}/${score.total}` }, `Practice only. Scored result stays ${score.correct} of ${score.total}.`),
+    storyFirst ? media : "",
+    el("p", { class: "prompt" }, question.prompt),
+    storyFirst ? "" : media,
+    draftControls(question, reteach.picked, Boolean(feedback), (value) => { reteach.picked = value; render(); }),
+    feedback ? practiceResult(question, feedback) : "",
+    el("div", { class: "stack" }, [
+      feedback
+        ? el("button", { class: "primary", type: "button", "data-cousin-done": "true", onClick: finishReteach }, "Keep going")
+        : el("button", { class: "primary", type: "button", "data-submit": "true", disabled: canonical(question, reteach.picked) ? null : "true", onClick: gradeCousin }, "Check"),
+    ]),
+  ]);
+}
+
+function gradeCousin() {
+  const question = reteach.plan.cousin;
+  const result = answerCousin(question, reteach.picked);
+  if (!result.ok) return;
+  reteach.feedback = result;
+  if (!result.written && result.correct) playCue("right", localStorage);
+  else if (!result.written) playCue("miss", localStorage);
+  render();
+}
+
+function finishReteach() {
+  const next = reteach;
+  reteach = null;
+  if (next?.goResults) {
+    if (next.party) {
+      playCue("party", localStorage);
+      party = true;
+    }
+    screen = "results";
+    render();
+    return;
+  }
+  index = next?.nextIndex ?? index;
+  screen = "question";
+  render();
+}
+
+function draftControls(question, picked, locked, onPick) {
+  if (question.kind === "numeric") {
+    return el("div", {}, [
+      el("div", { class: "digits", "aria-live": "polite" }, picked || " "),
+      locked ? "" : draftKeypad((key) => {
+        onPick(key === "delete" ? backspaceDigit(picked) : applyDigit(picked, key));
+      }),
+    ]);
+  }
+  const choices = question.kind === "true_false"
+    ? [{ id: "true", label: "True" }, { id: "false", label: "False" }]
+    : question.choices;
+  return el("div", { class: "choices", role: "group", "aria-label": "Answers" }, choices.map((choice) => {
+    const pressed = picked === choice.id;
+    return el("button", {
+      type: "button",
+      class: `choice${pressed ? " selected" : ""}`,
+      "aria-pressed": pressed ? "true" : "false",
+      disabled: locked ? "true" : null,
+      onClick: () => { if (!locked) onPick(choice.id); },
+    }, choice.label);
+  }));
+}
+
+function draftKeypad(onType) {
+  return el("div", { class: "keypad" }, numberKeys((key) => el("button", {
+    type: "button",
+    class: key === "delete" ? "key ghost" : "key",
+    "aria-label": key === "delete" ? "Delete" : null,
+    onClick: () => onType(key),
+  }, key === "delete" ? "Delete" : key)));
+}
+
+function lessonMedia(question) {
+  if (question.visual) return renderLessonVisual(question.visual);
+  if (question.passage) return renderLessonVisual({ type: "story", title: "Read", lines: [question.passage], alt: question.passage });
+  return "";
+}
+
+function renderLessonVisual(visual) {
+  if (!visual) return "";
+  const wrap = el("figure", { class: "figure lesson-visual", "data-visual": visual.type });
+  wrap.append(drawLessonVisual(visual));
+  if (visual.alt) wrap.append(el("figcaption", { class: "visually-hidden" }, visual.alt));
+  return wrap;
+}
+
+function drawLessonVisual(visual) {
+  if (visual.type === "groups") return drawGroups(visual);
+  if (visual.type === "array") return drawArray(visual);
+  if (visual.type === "balance") return drawBalance(visual);
+  if (visual.type === "bar") return drawBar(visual);
+  if (visual.type === "line") return drawLine(visual);
+  if (visual.type === "clock") return drawClock(visual.hour, visual.minute, visual.label);
+  if (visual.type === "clocks") return drawClocks(visual);
+  if (visual.type === "grid") return drawGrid(visual);
+  if (visual.type === "rect") return drawRect(visual);
+  if (visual.type === "equation") return drawEquation(visual);
+  if (visual.type === "place") return drawPlace(visual);
+  if (visual.type === "ladder") return drawLadder(visual);
+  if (visual.type === "story") return drawStory(visual);
+  return el("div", {});
+}
+
+function addStud(svg, x, y, width, height, fill) {
+  svg.append(svgEl("rect", { x, y, width, height, rx: Math.max(3, height * 0.18), fill, stroke: "#1c2430", "stroke-width": 2 }));
+  const radius = Math.max(2, Math.min(5, height * 0.16));
+  svg.append(svgEl("circle", { cx: x + width * 0.32, cy: y + height * 0.32, r: radius, fill: "#fff", opacity: "0.85" }));
+  svg.append(svgEl("circle", { cx: x + width * 0.68, cy: y + height * 0.32, r: radius, fill: "#fff", opacity: "0.85" }));
+}
+
+function drawGroups(visual) {
+  const groups = Math.max(1, visual.groups);
+  const each = Math.max(1, visual.each);
+  const cols = each <= 8 ? each : 6;
+  const studRows = Math.ceil(each / cols);
+  const studW = 26;
+  const studH = 20;
+  const gap = 6;
+  const groupW = cols * (studW + gap) + 16;
+  const groupH = studRows * (studH + gap) + 16;
+  const perRow = Math.min(groups, 4);
+  const groupRows = Math.ceil(groups / perRow);
+  const width = perRow * (groupW + 12) + 8;
+  const height = groupRows * (groupH + 12) + 8;
+  const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, class: "drawing", role: "img", "aria-hidden": "true" });
+  const fills = ["#c62828", "#1565c0", "#1b7a32", "#f5c400"];
+  for (let group = 0; group < groups; group += 1) {
+    const gx = 6 + (group % perRow) * (groupW + 12);
+    const gy = 6 + Math.floor(group / perRow) * (groupH + 12);
+    svg.append(svgEl("rect", { x: gx, y: gy, width: groupW, height: groupH, rx: 12, fill: "#fff", stroke: "#b7b1a6", "stroke-width": 3 }));
+    for (let item = 0; item < each; item += 1) {
+      addStud(
+        svg,
+        gx + 8 + (item % cols) * (studW + gap),
+        gy + 8 + Math.floor(item / cols) * (studH + gap),
+        studW,
+        studH,
+        fills[group % fills.length],
+      );
+    }
+  }
+  return svg;
+}
+
+function drawArray(visual) {
+  const rows = visual.rows;
+  const cols = visual.cols;
+  const size = Math.max(16, Math.min(36, Math.floor(380 / cols) - 4));
+  const gap = 4;
+  const width = cols * (size + gap) + 16;
+  const height = rows * (size + gap) + 16;
+  const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, class: "drawing", role: "img", "aria-hidden": "true" });
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      addStud(svg, 8 + col * (size + gap), 8 + row * (size + gap), size, size * 0.78, (row + col) % 2 ? "#1565c0" : "#c62828");
+    }
+  }
+  return svg;
+}
+
+function drawBalance(visual) {
+  const svg = svgEl("svg", { viewBox: "0 0 420 150", class: "drawing", role: "img", "aria-hidden": "true" });
+  svg.append(svgEl("rect", { x: 196, y: 36, width: 28, height: 78, rx: 6, fill: "#3e4654" }));
+  svg.append(svgEl("rect", { x: 30, y: 22, width: 360, height: 16, rx: 6, fill: "#f5c400", stroke: "#1c2430", "stroke-width": 2 }));
+  for (const [x, label] of [[18, visual.left], [222, visual.right]]) {
+    svg.append(svgEl("rect", { x, y: 48, width: 180, height: 58, rx: 12, fill: "#fff", stroke: "#1c2430", "stroke-width": 3 }));
+    const text = svgEl("text", { x: x + 90, y: 86, "text-anchor": "middle", "font-size": 26, "font-weight": "700", fill: "#1c2430" });
+    text.textContent = label;
+    svg.append(text);
+  }
+  const mark = svgEl("text", { x: 210, y: 142, "text-anchor": "middle", "font-size": 28, "font-weight": "700", fill: visual.equal ? "#1b7a32" : "#c62828" });
+  mark.textContent = visual.equal ? "=" : "≠";
+  svg.append(mark);
+  return svg;
+}
+
+function drawBar(visual) {
+  const parts = visual.parts;
+  const svg = svgEl("svg", { viewBox: "0 0 420 110", class: "drawing", role: "img", "aria-hidden": "true" });
+  svg.append(svgEl("rect", { x: 8, y: 16, width: 404, height: 54, rx: 12, fill: "#e8d7b8", stroke: "#5a4630", "stroke-width": 3 }));
+  const gap = parts > 6 ? 3 : 5;
+  const inner = 388 - gap * (parts - 1);
+  const cell = inner / parts;
+  for (let index = 0; index < parts; index += 1) {
+    svg.append(svgEl("rect", {
+      x: 16 + index * (cell + gap),
+      y: 24,
+      width: Math.max(4, cell),
+      height: 38,
+      rx: 6,
+      fill: index < visual.shaded ? "#1565c0" : "#fff",
+      stroke: "#1c2430",
+      "stroke-width": 2,
+    }));
+  }
+  if (visual.label) {
+    const text = svgEl("text", { x: 210, y: 98, "text-anchor": "middle", "font-size": 24, "font-weight": "700", fill: "#1c2430" });
+    text.textContent = visual.label;
+    svg.append(text);
+  }
+  return svg;
+}
+
+function drawLine(visual) {
+  const svg = svgEl("svg", { viewBox: "0 0 420 120", class: "drawing", role: "img", "aria-hidden": "true" });
+  svg.append(svgEl("line", { x1: 36, y1: 58, x2: 384, y2: 58, stroke: "#1c2430", "stroke-width": 4 }));
+  const span = visual.max - visual.min || 1;
+  for (const tick of [visual.min, visual.max]) {
+    const x = 36 + ((tick - visual.min) / span) * 348;
+    svg.append(svgEl("line", { x1: x, y1: 46, x2: x, y2: 72, stroke: "#1c2430", "stroke-width": 3 }));
+    const text = svgEl("text", { x, y: 98, "text-anchor": "middle", "font-size": 20, "font-weight": "700", fill: "#1c2430" });
+    text.textContent = String(tick);
+    svg.append(text);
+  }
+  const dotX = 36 + ((visual.dot - visual.min) / span) * 348;
+  svg.append(svgEl("circle", { cx: dotX, cy: 58, r: 9, fill: "#c62828", stroke: "#1c2430", "stroke-width": 2 }));
+  if (visual.label) {
+    const label = svgEl("text", { x: dotX, y: 28, "text-anchor": "middle", "font-size": 20, "font-weight": "700", fill: "#c62828" });
+    label.textContent = visual.label;
+    svg.append(label);
+  }
+  return svg;
+}
+
+function drawClock(hour, minute, label) {
+  const svg = svgEl("svg", { viewBox: "0 0 180 200", class: "drawing clock-face", role: "img", "aria-hidden": "true" });
+  svg.append(svgEl("circle", { cx: 90, cy: 86, r: 70, fill: "#fff", stroke: "#1c2430", "stroke-width": 4 }));
+  for (const mark of [12, 3, 6, 9]) {
+    const angle = (mark / 12) * Math.PI * 2 - Math.PI / 2;
+    const text = svgEl("text", {
+      x: 90 + Math.cos(angle) * 50,
+      y: 86 + Math.sin(angle) * 50 + 6,
+      "text-anchor": "middle",
+      "font-size": 16,
+      "font-weight": "700",
+      fill: "#1c2430",
+    });
+    text.textContent = String(mark);
+    svg.append(text);
+  }
+  svg.append(svgEl("line", {
+    x1: 90, y1: 86, x2: 90, y2: 34,
+    stroke: "#1565c0", "stroke-width": 4, "stroke-linecap": "round",
+    transform: `rotate(${minute * 6} 90 86)`,
+  }));
+  svg.append(svgEl("line", {
+    x1: 90, y1: 86, x2: 90, y2: 48,
+    stroke: "#c62828", "stroke-width": 6, "stroke-linecap": "round",
+    transform: `rotate(${(hour % 12) * 30 + minute * 0.5} 90 86)`,
+  }));
+  svg.append(svgEl("circle", { cx: 90, cy: 86, r: 5, fill: "#1c2430" }));
+  if (label) {
+    const text = svgEl("text", { x: 90, y: 184, "text-anchor": "middle", "font-size": 24, "font-weight": "700", fill: "#1c2430" });
+    text.textContent = label;
+    svg.append(text);
+  }
+  return svg;
+}
+
+function drawClocks(visual) {
+  const wrap = el("div", { class: "clock-row" });
+  for (const clock of visual.clocks) wrap.append(drawClock(clock.hour, clock.minute, clock.label));
+  return wrap;
+}
+
+function drawGrid(visual) {
+  const max = visual.max || 8;
+  const cell = 32;
+  const origin = 36;
+  const size = origin + max * cell + 24;
+  const svg = svgEl("svg", { viewBox: `0 0 ${size} ${size}`, class: "drawing", role: "img", "aria-hidden": "true" });
+  for (let n = 0; n <= max; n += 1) {
+    const pos = origin + n * cell;
+    svg.append(svgEl("line", { x1: origin, y1: pos, x2: origin + max * cell, y2: pos, stroke: "#d9d3c8", "stroke-width": 2 }));
+    svg.append(svgEl("line", { x1: pos, y1: origin, x2: pos, y2: origin + max * cell, stroke: "#d9d3c8", "stroke-width": 2 }));
+  }
+  svg.append(svgEl("line", { x1: origin, y1: origin + max * cell, x2: origin + max * cell + 10, y2: origin + max * cell, stroke: "#1c2430", "stroke-width": 3 }));
+  svg.append(svgEl("line", { x1: origin, y1: origin + max * cell, x2: origin, y2: origin - 10, stroke: "#1c2430", "stroke-width": 3 }));
+  for (let n = 0; n <= max; n += 1) {
+    const across = svgEl("text", { x: origin + n * cell, y: origin + max * cell + 16, "text-anchor": "middle", "font-size": 12, fill: "#1c2430" });
+    across.textContent = String(n);
+    const up = svgEl("text", { x: origin - 8, y: origin + (max - n) * cell + 4, "text-anchor": "end", "font-size": 12, fill: "#1c2430" });
+    up.textContent = String(n);
+    svg.append(across, up);
+  }
+  const px = origin + visual.x * cell;
+  const py = origin + (max - visual.y) * cell;
+  svg.append(svgEl("circle", { cx: px, cy: py, r: 7, fill: "#c62828", stroke: "#1c2430", "stroke-width": 2 }));
+  const name = svgEl("text", { x: px + 10, y: py - 8, "font-size": 16, "font-weight": "700", fill: "#c62828" });
+  name.textContent = visual.label || "A";
+  svg.append(name);
+  return svg;
+}
+
+function drawRect(visual) {
+  const cols = visual.cols;
+  const rows = visual.rows;
+  const cell = Math.max(12, Math.min(32, Math.floor(360 / cols) - 2, Math.floor(200 / rows) - 2));
+  const width = cols * cell + 36;
+  const height = rows * cell + 36;
+  const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, class: "drawing", role: "img", "aria-hidden": "true" });
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      svg.append(svgEl("rect", {
+        x: 24 + col * cell,
+        y: 8 + row * cell,
+        width: cell - 2,
+        height: cell - 2,
+        fill: "#f5c400",
+        stroke: "#1c2430",
+        "stroke-width": 1.5,
+      }));
+    }
+  }
+  const across = svgEl("text", { x: 24 + (cols * cell) / 2, y: height - 8, "text-anchor": "middle", "font-size": 16, "font-weight": "700", fill: "#1c2430" });
+  across.textContent = String(cols);
+  const up = svgEl("text", { x: 12, y: 8 + (rows * cell) / 2, "text-anchor": "middle", "font-size": 16, "font-weight": "700", fill: "#1c2430" });
+  up.textContent = String(rows);
+  svg.append(across, up);
+  return svg;
+}
+
+function drawEquation(visual) {
+  const card = el("div", { class: "equation-card" });
+  for (const line of visual.lines) card.append(el("p", { class: "equation-line" }, line));
+  return card;
+}
+
+function drawPlace(visual) {
+  const card = el("div", { class: "equation-card" });
+  card.append(el("p", { class: "equation-line" }, visual.number));
+  card.append(el("p", {}, `Look at the ${visual.place} place.`));
+  return card;
+}
+
+function drawLadder(visual) {
+  const svg = svgEl("svg", { viewBox: "0 0 360 190", class: "drawing", role: "img", "aria-hidden": "true" });
+  const colors = ["#1565c0", "#f5c400", "#c62828"];
+  visual.words.forEach((word, index) => {
+    const bar = 46 + index * 30;
+    const y = 150 - bar;
+    svg.append(svgEl("rect", { x: 24 + index * 114, y, width: 96, height: bar, rx: 8, fill: colors[index % colors.length], stroke: "#1c2430", "stroke-width": 2 }));
+    const text = svgEl("text", { x: 72 + index * 114, y: 176, "text-anchor": "middle", "font-size": word.length > 9 ? 12 : 16, "font-weight": "700", fill: "#1c2430" });
+    text.textContent = word;
+    svg.append(text);
+  });
+  return svg;
+}
+
+function drawStory(visual) {
+  const card = el("div", { class: "story-card" });
+  if (visual.title) card.append(el("p", { class: "story-title" }, visual.title));
+  for (const line of visual.lines || []) card.append(storyParagraph(line, visual.mark));
+  return card;
+}
+
+function storyParagraph(line, mark) {
+  const paragraph = el("p", {});
+  if (!mark || !line.includes(mark)) {
+    paragraph.append(line);
+    return paragraph;
+  }
+  const start = line.indexOf(mark);
+  paragraph.append(line.slice(0, start));
+  paragraph.append(el("mark", { class: "story-mark" }, mark));
+  paragraph.append(line.slice(start + mark.length));
+  return paragraph;
 }
 
 document.addEventListener("keydown", (event) => {
