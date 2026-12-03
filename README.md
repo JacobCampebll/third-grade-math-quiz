@@ -6,7 +6,7 @@ A study site for a third grader who is ahead in math and reading. It has two hal
 
 **Quizzes** are the fixed sets: Math Rounds 1 to 4, four Reading passages, and Vocabulary. These work like a test. Scored answers and written sentences stay apart, the first submitted answer is the one that counts, and the score is shown at the end.
 
-Everything stays in this device's local storage. A parent can optionally sign in and save a child's first name. That sign-in does not upload scores. If nobody is signed in, or the iPad is offline, everything works the same way.
+Everything stays in this device's local storage. A parent can optionally sign in and save a child's first name. Quiz scores are never uploaded. If the parent is signed in and has picked a child's name, a copy of the Brain Gym progress (stars, levels, word and reading tallies) is saved to that parent account as a backup. If nobody is signed in, or the iPad is offline, everything works the same way.
 
 ## Use it
 
@@ -26,6 +26,15 @@ At the end, the score and the missed questions are shown with explanations. **Pr
 - **My Kingdom.** Stars unlock 14 pieces of a brick kingdom on the home screen, from the Castle Gate at 10 stars to the Golden Sun at 1,600. The pieces and their star counts are in `assets/kingdom.js`.
 - **Badges.** 20 badges for streaks, stars, levels, words, Fact Sprint scores, and finishing the kingdom. They are worked out from saved numbers each time, so nothing extra is stored. The list is in `assets/badges.js`.
 - **This week.** The parent page opens its Brain Gym section with the last 7 days: days practiced, questions, first-try rate, stars, a comparison with the 7 days before, and the weakest and strongest skill. Daily totals for the newest 70 practice days are kept inside `g3-gym-v1`. Days before this change have no totals, so the first week starts empty.
+- **Fix-it questions.** A missed Math Gym question comes back the next day as a new question on the same skill and level, marked "Fix-it". Up to two appear in a Daily Challenge or a Math Gym set. Right on the first try clears it. Missed again, it returns two days later.
+- **Reading Gym.** Short passages with four questions each, in three levels, in `assets/reading-gym.js`. The next unread passage comes first. When all are read, the one read longest ago comes back.
+- **Spelling.** Six Word Gym words per set. The iPad says the word (when the browser has a voice), shows the meaning and a sentence with a blank, and he types it.
+- **Hint pictures.** After a miss, multiplication and division facts show a dot array, and rounding questions show a number line.
+- **Dragon Boss.** Once a week (weeks start Monday): five questions one level above his three strongest tracks. Four right beats the dragon, earns 10 bonus stars, and adds a trophy to the kingdom. The fifth win adds the last trophy.
+- **Knight colors.** Tap the knight on the home screen to pick plume, shield, and crest colors. Colors unlock at star totals. Stars are never spent.
+- **Ghost race.** Fact Sprint shows how many answers the best run had at the same second.
+- **Reward.** On the parent page, set a reward and a number of stars to earn from now. The home screen shows a progress bar.
+- **Backup.** On the parent page under Parent account, with a child's name picked: "Back up now" and "Restore from backup". While signed in, a copy is also saved after each finished session. This needs the `gym_backups` table below.
 - **Math skills.** Multiplication, Division, Add & Subtract, Fractions & Decimals, Story Problems, Patterns & Puzzles, and Time, Shapes & Money. The generators are in `assets/gym-math.js`. To change what a level asks, edit that level's branch there. `tests/gym.test.js` builds hundreds of questions for every level and checks the arithmetic.
 - **Words.** The list is in `assets/words.js`. A new word is shown in a sentence and asks for its meaning. After two right answers the question flips and asks for the word from its meaning. Three first-try answers in a row count as mastered, and a miss sends the word back to the start. Words with the same part of speech are used as each other's wrong answers, so a new word should not mean nearly the same thing as one already on the list.
 - **Parent view.** The PIN-locked page lists each skill's level, what that level covers, the first-try rate, and the last day it was practiced, along with the word count.
@@ -52,7 +61,7 @@ Then open `http://127.0.0.1:8765/`.
 
 The site is plain files in this repository (`index.html`, `manifest.json`, `sw.js`, and `assets/`, including the home-screen icons). Manifest and service-worker links are relative to the folder that contains those files, so the same copy works at the site root and under `/third-grade-math-quiz/`.
 
-Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v14`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
+Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v15`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
 
 ## Parent sign-in
 
@@ -71,6 +80,10 @@ The project URL and the publishable key are in `assets/supabase-config.js`. That
 ### Apply the profiles table
 
 `supabase/migrations/0001_profiles.sql` has been applied in the SQL editor for this project. The site does not run it. The table stores `id`, `parent_id`, `first_name`, and `created_at`. Row level security lets the signed-in parent select, insert, update, and delete only rows where `parent_id` is their user id. Anonymous requests are denied.
+
+### Apply the backup table
+
+`supabase/migrations/0002_gym_backups.sql` adds `gym_backups`: one row per child profile holding a copy of `g3-gym-v1`. Row level security limits every action to the signed-in parent's own rows. Until it is applied, the backup buttons report that the backup could not be saved, and nothing else changes.
 
 ### Supabase dashboard settings
 

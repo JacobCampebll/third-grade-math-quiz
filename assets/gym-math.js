@@ -1124,5 +1124,28 @@ export function makeQuestion(trackId, level, rng = Math.random) {
   const maker = MAKERS[trackId];
   if (!maker) return null;
   const safeLevel = clampLevel(level);
-  return { ...maker(safeLevel, rng), track: trackId, level: safeLevel };
+  const question = { ...maker(safeLevel, rng), track: trackId, level: safeLevel };
+  const picture = hintPicture(question.prompt);
+  if (picture) question.hintPicture = picture;
+  return question;
+}
+
+// A picture to show with the hint, for the kinds of question where seeing it helps.
+export function hintPicture(prompt) {
+  let match = prompt.match(/^What is (\d+) × (\d+)\?$/);
+  if (match && Number(match[1]) <= 12 && Number(match[2]) <= 12) {
+    return { type: "array", rows: Number(match[1]), cols: Number(match[2]), alt: `${match[1]} rows of ${match[2]} dots` };
+  }
+  match = prompt.match(/^What is (\d+) ÷ (\d+)\?$/);
+  if (match && Number(match[1]) <= 144 && Number(match[2]) <= 12 && Number(match[1]) % Number(match[2]) === 0 && Number(match[1]) / Number(match[2]) <= 12) {
+    return { type: "array", rows: Number(match[1]) / Number(match[2]), cols: Number(match[2]), alt: `${match[1]} dots in rows of ${match[2]}` };
+  }
+  match = prompt.match(/^Round ([\d,]+) to the nearest (ten|hundred|thousand)\.$/);
+  if (match) {
+    const unit = { ten: 10, hundred: 100, thousand: 1000 }[match[2]];
+    const value = Number(match[1].replace(/,/g, ""));
+    const low = Math.floor(value / unit) * unit;
+    return { type: "line", low, high: low + unit, value, alt: `A number line from ${low} to ${low + unit} with ${value} marked` };
+  }
+  return null;
 }
