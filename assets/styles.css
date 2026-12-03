@@ -512,6 +512,140 @@ button:disabled { opacity: 0.45; }
 .table-wrap { overflow-x: auto; margin-top: 12px; }
 .progress-table { width: 100%; font-size: 1rem; }
 
+.section-note { margin: 0 0 4px; font-size: 1.05rem; }
+.cards.two { grid-template-columns: 1fr; }
+.subject-kind {
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--reading);
+}
+[data-passage-id] .subject-name { font-size: 1.4rem; line-height: 1.25; }
+[data-passage-id] .subject-name::before { content: none; }
+
+.home-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 8px 0 18px;
+}
+.home-stats .streak-badge { margin: 0; padding: 14px 12px 12px; }
+.home-stats .streak-number { font-size: clamp(3rem, 9vw, 4rem); }
+.home-stats .streak-flame { font-size: 1.8rem; }
+.home-stats .streak-label { font-size: 1.15rem; }
+
+.rank-card {
+  padding: 14px 14px 12px;
+  border-radius: 28px;
+  text-align: center;
+  background: linear-gradient(180deg, #eef4ff, #dfe9ff);
+  border: 3px solid #a9c3f2;
+  box-shadow: 0 8px 0 #8fb0ea;
+}
+.rank-card p { margin: 0; }
+.rank-icon { font-size: 1.8rem; line-height: 1.1; }
+.rank-name { font-size: 1.35rem; font-weight: 900; }
+.rank-stars { font-size: 1.7rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.rank-track { margin: 8px 0 6px; background: #c9d9f7; }
+.rank-track span { background: linear-gradient(90deg, #f7c948, #f0a020); }
+.rank-next { font-size: 0.95rem; font-weight: 700; color: #35558f; }
+[data-screen="gymdone"] .rank-card { margin-top: 16px; }
+
+.daily {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-height: 104px;
+  padding: 18px 22px;
+  border: 0;
+  border-radius: 26px;
+  text-align: left;
+  color: white;
+  background: linear-gradient(135deg, #7a4fd6, #4b6fe0);
+  box-shadow: 0 8px 0 #3b3fa6;
+}
+.daily:active { transform: translateY(2px); box-shadow: 0 4px 0 #3b3fa6; }
+.daily-name { font-size: 1.8rem; font-weight: 900; }
+.daily-note { font-size: 1.05rem; font-weight: 700; }
+.daily.daily-done { background: linear-gradient(135deg, #2aa884, #1c8f72); box-shadow: 0 8px 0 #146b56; }
+
+[data-gym],
+.gym-track {
+  background: #f1ecff;
+  border-color: #cdbdf5;
+}
+[data-gym] .subject-note,
+.gym-track .subject-note { color: #5a3fb0; }
+.gym-track .subject-name { font-size: 1.45rem; }
+
+.pips { display: flex; gap: 6px; }
+.pip {
+  width: 22px;
+  height: 12px;
+  border-radius: 999px;
+  background: white;
+  border: 2px solid #cdbdf5;
+}
+.pip.on { background: #7a4fd6; border-color: #7a4fd6; }
+
+.gym-tag {
+  display: inline-block;
+  margin: 16px 0 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #f1ecff;
+  color: #5a3fb0;
+  font-weight: 800;
+  font-size: 1rem;
+}
+[data-screen="gym"] .prompt { margin-top: 12px; }
+.quote {
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  border-left: 6px solid var(--vocab);
+  border-radius: 14px;
+  background: var(--vocab-soft);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.choice.crossed { text-decoration: line-through; opacity: 0.5; }
+.choice.correct,
+.choice.correct:disabled { color: var(--ink); border-color: var(--green); background: var(--math-soft); opacity: 1; text-decoration: none; }
+.choice.correct::after { content: " ✓"; color: var(--green-dark); }
+
+.coach {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border-radius: 20px;
+  border: 3px solid var(--line);
+  background: #fff8ee;
+}
+.coach p { margin: 0 0 6px; }
+.coach p:last-child { margin-bottom: 0; }
+.coach-title { font-weight: 900; font-size: 1.3rem; }
+.coach-hint { border-color: #f3d3a4; background: var(--vocab-soft); }
+.coach-right { border-color: #9ed9c8; background: var(--math-soft); }
+.coach-miss { border-color: #e9c2c2; background: #fdf1f1; }
+.coach-level { font-weight: 800; color: #5a3fb0; }
+
+.level-list { list-style: none; padding: 0; margin: 14px 0; display: grid; gap: 8px; }
+.level-list li {
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #f1ecff;
+  font-weight: 800;
+}
+
+.passage p { margin: 0 0 12px; }
+.passage p:last-child { margin-bottom: 0; }
+
+@media (min-width: 700px) {
+  .cards.two { grid-template-columns: 1fr 1fr; }
+}
+
 button:focus-visible {
   outline: 3px solid var(--green);
   outline-offset: 3px;
@@ -520,6 +654,7 @@ button:focus-visible {
 @media (orientation: landscape) and (min-width: 900px) {
   .shell { max-width: 1040px; padding-top: 22px; }
   .cards { grid-template-columns: repeat(3, 1fr); }
+  .cards.two { grid-template-columns: 1fr 1fr; }
   .subject { min-height: 150px; }
 }
 

@@ -24,6 +24,7 @@ import {
   blankState,
   canonical,
   checkPractice,
+  digitLimit,
   isComplete,
   loadQuizState,
   missedQuestions,
@@ -32,7 +33,7 @@ import {
   saveQuizState,
   scoreState,
   setDraft,
-} from "./grade.js?v=study5";
+} from "./grade.js?v=study8";
 import {
   completionDates,
   describeStreak,
@@ -62,6 +63,26 @@ import {
   writeActiveProfile,
 } from "./account.js?v=study7";
 
+import { MAX_LEVEL, TRACKS, makeQuestion } from "./gym-math.js?v=study8";
+import {
+  DAILY_BONUS,
+  finishSession,
+  gymReport,
+  loadGym,
+  nextWord,
+  planDaily,
+  planTrack,
+  planWords,
+  rankFor,
+  recordAnswer,
+  recordWord,
+  saveGym,
+  trackState,
+  wordCounts,
+} from "./gym.js?v=study8";
+import { WORDS, wordQuestion } from "./words.js?v=study8";
+import { PASSAGE_SETS } from "./passages.js?v=study8";
+
 const SETS = {
   r1: { id: "r1", subject: "Math", title: "Math quiz", eyebrow: "Round 1", storageKey: "g3-math-quiz-v1", questions: ROUND1, intro: "24 questions about multiplication. No timer. One question at a time.", passage: "" },
   r2: { id: "r2", subject: "Math", title: "Math quiz", eyebrow: "Round 2", storageKey: "g3-math-quiz-r2", questions: ROUND2, intro: "24 questions. 21 are scored, and 3 ask for a sentence. No timer.", passage: "" },
@@ -70,6 +91,23 @@ const SETS = {
   reading: { id: "reading", subject: "Reading", title: "Reading", eyebrow: "Reading", storageKey: "g3-reading-hw9", questions: READING, intro: "Read the passage, then answer. 16 are scored, and 3 ask for a sentence.", passage: PASSAGE, passageTitle: PASSAGE_TITLE },
   vocab: { id: "vocab", subject: "Vocabulary", title: "Vocabulary", eyebrow: "Vocabulary", storageKey: "g3-vocab-hw9", questions: VOCAB, intro: "Context clues, word parts, and strong words. 16 are scored, and 3 ask for a sentence.", passage: "" },
 };
+
+PASSAGE_SETS.forEach((set, index) => {
+  SETS[set.id] = {
+    id: set.id,
+    subject: "Reading",
+    title: set.title,
+    eyebrow: `Reading ${index + 2}`,
+    kindLabel: set.label,
+    storageKey: set.storageKey,
+    questions: set.questions,
+    intro: set.intro,
+    passage: set.passage,
+    passageTitle: set.title,
+  };
+});
+
+const READING_SETS = [SETS.reading, ...PASSAGE_SETS.map((set) => SETS[set.id])];
 
 const app = document.querySelector("#app");
 let QUESTIONS = ROUND2;
@@ -95,6 +133,8 @@ let pinMode = "unlock";
 let pinDraft = { currentOk: false, next: "" };
 let celebration = null;
 let streakSeeded = false;
+let gymData = loadGym(localStorage);
+let gym = null;
 const account = {
   configured: false,
   libraryReady: false,
@@ -155,27 +195,324 @@ function renderCelebration(info) {
   ]);
 }
 
+function todayString() {
+  return localDateString(new Date());
+}
+
+function rankCard() {
+  const rank = rankFor(gymData.stars);
+  return el("div", { class: "rank-card", "data-stars": String(gymData.stars), "data-rank": rank.name }, [
+    el("p", { class: "rank-icon", "aria-hidden": "true" }, rank.icon),
+    el("p", { class: "rank-name" }, rank.name),
+    el("p", { class: "rank-stars" }, `⭐ ${gymData.stars}`),
+    el("div", { class: "track rank-track", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(rank.fraction * 100)), "aria-label": "Stars toward the next rank" }, [
+      el("span", { style: `width:${Math.round(rank.fraction * 100)}%` }),
+    ]),
+    el("p", { class: "rank-next" }, rank.next == null ? "Top rank!" : `${rank.toGo} more to ${rank.nextName}`),
+  ]);
+}
+
 function renderHome() {
+  gymData = loadGym(localStorage);
   const childName = readActiveProfile(localStorage)?.first_name || "";
+  const dailyDone = gymData.dailyDone === todayString();
+  const words = wordCounts(gymData, WORDS);
+  const readingDone = READING_SETS.filter((set) => isComplete(loadQuizState(localStorage, set.questions, set.storageKey), set.questions)).length;
   return el("section", { class: "card", "data-screen": "home" }, [
     el("p", { class: "eyebrow" }, "Grade 3"),
-    el("h1", {}, "Study"),
-    el("p", { class: "lede" }, "Pick a subject. Each one saves on its own on this iPad."),
-    childName ? el("p", { class: "hint", "data-active-child": "true" }, `This iPad is for ${childName}.`) : "",
-    streakBadge(),
+    childName
+      ? el("h1", { "data-active-child": "true" }, `Hi, ${childName}!`)
+      : el("h1", {}, "Study"),
+    el("div", { class: "home-stats" }, [streakBadge(), rankCard()]),
+    el("button", { type: "button", class: `daily${dailyDone ? " daily-done" : ""}`, "data-daily": dailyDone ? "done" : "ready", onClick: () => startGym("daily") }, [
+      el("span", { class: "daily-name" }, dailyDone ? "✅ Daily Challenge" : "🎯 Daily Challenge"),
+      el("span", { class: "daily-note" }, dailyDone ? "Done today! Play again to earn more stars." : `10 questions. Math and words. Finish for ${DAILY_BONUS} bonus stars.`),
+    ]),
+    el("h2", {}, "Brain Gym"),
+    el("p", { class: "section-note" }, "Never runs out. It gets harder as you get better, and you find out right away if you are right."),
+    el("div", { class: "cards two" }, [
+      el("button", { type: "button", class: "subject", "data-gym": "math", onClick: () => { screen = "gymhome"; render(); } }, [
+        el("span", { class: "subject-name" }, "🧮 Math Gym"),
+        el("span", { class: "subject-note" }, `${TRACKS.length} skills to level up`),
+      ]),
+      el("button", { type: "button", class: "subject", "data-gym": "words", onClick: () => startGym("words") }, [
+        el("span", { class: "subject-name" }, "📚 Word Gym"),
+        el("span", { class: "subject-note" }, `${words.mastered} of ${words.total} words mastered`),
+      ]),
+    ]),
+    el("h2", {}, "Quizzes"),
+    el("p", { class: "section-note" }, "Like a test. Your first answer counts, and you see your score at the end."),
     el("div", { class: "cards" }, [
       el("button", { type: "button", class: "subject", "data-subject": "math", onClick: () => { screen = "math"; render(); } }, [
         el("span", { class: "subject-name" }, "Math"),
         el("span", { class: "subject-note" }, "Rounds 1, 2, 3, and 4"),
       ]),
-      el("button", { type: "button", class: "subject", "data-subject": "reading", onClick: () => openSet(SETS.reading) }, [
+      el("button", { type: "button", class: "subject", "data-subject": "reading", onClick: () => { screen = "reading"; render(); } }, [
         el("span", { class: "subject-name" }, "Reading"),
-        el("span", { class: "subject-note" }, peek(SETS.reading)),
+        el("span", { class: "subject-note" }, `${readingDone} of ${READING_SETS.length} finished`),
       ]),
       el("button", { type: "button", class: "subject", "data-subject": "vocab", onClick: () => openSet(SETS.vocab) }, [
         el("span", { class: "subject-name" }, "Vocabulary"),
         el("span", { class: "subject-note" }, peek(SETS.vocab)),
       ]),
+    ]),
+  ]);
+}
+
+function renderReadingList() {
+  return el("section", { class: "card", "data-screen": "reading" }, [
+    el("p", { class: "eyebrow" }, "Reading"),
+    el("h1", {}, "Choose a passage"),
+    el("p", {}, "Each passage saves on its own. The later ones are harder."),
+    el("div", { class: "cards two" }, READING_SETS.map((set) => el("button", {
+      type: "button",
+      class: "subject",
+      "data-subject": "reading",
+      "data-passage-id": set.id,
+      onClick: () => openSet(set),
+    }, [
+      el("span", { class: "subject-kind" }, set.kindLabel ? `${set.eyebrow} · ${set.kindLabel}` : "Reading 1 · Article"),
+      el("span", { class: "subject-name" }, set.passageTitle),
+      el("span", { class: "subject-note" }, peek(set)),
+    ]))),
+    el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "secondary", onClick: goHome }, "All subjects"),
+    ]),
+  ]);
+}
+
+function levelPips(level) {
+  return el("span", { class: "pips", "aria-hidden": "true" }, Array.from({ length: MAX_LEVEL }, (_, index) => el("span", { class: index < level ? "pip on" : "pip" })));
+}
+
+function renderGymHome() {
+  gymData = loadGym(localStorage);
+  return el("section", { class: "card", "data-screen": "gymhome" }, [
+    el("p", { class: "eyebrow" }, "Brain Gym"),
+    el("h1", {}, "Math Gym"),
+    el("p", {}, "Pick a skill. Get 3 right in a row on the first try to level up."),
+    el("div", { class: "cards two" }, TRACKS.map((track) => {
+      const row = trackState(gymData, track.id);
+      return el("button", { type: "button", class: "subject gym-track", "data-track": track.id, "data-level": String(row.level), onClick: () => startGym("track", track.id) }, [
+        el("span", { class: "subject-name" }, `${track.icon} ${track.name}`),
+        levelPips(row.level),
+        el("span", { class: "subject-note" }, `Level ${row.level} · ${track.levels[row.level - 1]}`),
+      ]);
+    })),
+    el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "primary", onClick: () => startGym("daily") }, "Mix them all: Daily Challenge"),
+      el("button", { type: "button", class: "secondary", onClick: goHome }, "All subjects"),
+    ]),
+  ]);
+}
+
+function gymTitle() {
+  if (gym.mode === "daily") return "Daily Challenge";
+  if (gym.mode === "words") return "Word Gym";
+  return TRACKS.find((track) => track.id === gym.trackId)?.name || "Math Gym";
+}
+
+function startGym(mode, trackId = "") {
+  gymData = loadGym(localStorage);
+  const plan = mode === "daily"
+    ? planDaily(gymData, TRACKS.map((track) => track.id))
+    : mode === "words" ? planWords(8) : planTrack(trackId, 8);
+  const startLevels = {};
+  for (const track of TRACKS) startLevels[track.id] = trackState(gymData, track.id).level;
+  gym = { mode, trackId, plan, pos: 0, question: null, picked: "", wrong: [], tries: 0, feedback: null, earned: 0, firstTry: 0, bonus: 0, startLevels, usedWords: [], seen: [], mastered: [] };
+  loadGymQuestion();
+  screen = "gym";
+  render();
+}
+
+function loadGymQuestion() {
+  const slot = gym.plan[gym.pos];
+  let question = null;
+  if (slot.type === "word") {
+    const entry = nextWord(gymData, WORDS, gym.usedWords);
+    gym.usedWords.push(entry.word);
+    question = wordQuestion(entry, WORDS, gymData.words[entry.word]?.box || 0);
+    question.isNew = !gymData.words[entry.word];
+  } else {
+    const level = trackState(gymData, slot.track).level;
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      question = makeQuestion(slot.track, level);
+      if (!gym.seen.includes(`${question.prompt}|${question.figureAlt || ""}`)) break;
+    }
+    gym.seen.push(`${question.prompt}|${question.figureAlt || ""}`);
+  }
+  gym.question = question;
+  gym.picked = "";
+  gym.wrong = [];
+  gym.tries = 0;
+  gym.feedback = null;
+}
+
+function gymCheck() {
+  if (!gym || gym.feedback?.done) return;
+  const question = gym.question;
+  const value = canonical(question, gym.picked);
+  if (value == null) return;
+  gym.tries += 1;
+  if (value === question.answer) {
+    gymResolve(true);
+    return;
+  }
+  if (gym.tries >= 2) {
+    gym.wrong.push(value);
+    if (question.kind !== "numeric") gym.picked = "";
+    gymResolve(false);
+    return;
+  }
+  gym.wrong.push(value);
+  gym.picked = "";
+  gym.feedback = { done: false };
+  render();
+}
+
+function gymResolve(solved) {
+  const slot = gym.plan[gym.pos];
+  const outcome = { tries: gym.tries, solved };
+  const result = slot.type === "word"
+    ? recordWord(gymData, gym.question.word, outcome, todayString())
+    : recordAnswer(gymData, slot.track, outcome, todayString());
+  gymData = result.gym;
+  saveGym(localStorage, gymData);
+  gym.earned += result.stars;
+  if (solved && gym.tries === 1) gym.firstTry += 1;
+  if (result.mastered) gym.mastered.push(gym.question.word);
+  gym.feedback = { done: true, solved, stars: result.stars, change: result.change || "", level: result.level || 0, mastered: Boolean(result.mastered) };
+  render();
+}
+
+function gymNext() {
+  if (!gym || !gym.feedback?.done) return;
+  if (gym.pos >= gym.plan.length - 1) {
+    const result = finishSession(gymData, { daily: gym.mode === "daily" }, todayString());
+    gymData = result.gym;
+    saveGym(localStorage, gymData);
+    gym.bonus = result.bonus;
+    const update = recordPracticeDay(loadPracticeDays(localStorage), todayString());
+    if (update.added) {
+      seedPracticeDays(localStorage, update.days);
+      celebration = update;
+    }
+    screen = "gymdone";
+    render();
+    return;
+  }
+  gym.pos += 1;
+  loadGymQuestion();
+  render();
+}
+
+function gymControls(question, locked) {
+  if (question.kind === "numeric") {
+    return el("div", {}, [
+      el("div", { class: "digits", "aria-live": "polite" }, gym.picked || " "),
+      locked ? "" : el("div", { class: "keypad" }, numberKeys((key) => el("button", {
+        type: "button",
+        class: key === "delete" ? "key ghost" : "key",
+        "aria-label": key === "delete" ? "Delete" : null,
+        onClick: () => gymType(key),
+      }, key === "delete" ? "Delete" : key))),
+    ]);
+  }
+  const choices = question.kind === "true_false"
+    ? [{ id: "true", label: "True" }, { id: "false", label: "False" }]
+    : question.choices;
+  return el("div", { class: "choices", role: "group", "aria-label": "Answers" }, choices.map((choice) => {
+    const crossed = gym.wrong.includes(choice.id);
+    const right = locked && choice.id === question.answer;
+    const pressed = gym.picked === choice.id;
+    return el("button", {
+      type: "button",
+      class: `choice${pressed ? " selected" : ""}${crossed ? " crossed" : ""}${right ? " correct" : ""}`,
+      "aria-pressed": pressed ? "true" : "false",
+      "data-choice": choice.id,
+      disabled: locked || crossed ? "true" : null,
+      onClick: () => { gym.picked = choice.id; render(); },
+    }, choice.label);
+  }));
+}
+
+function gymType(key) {
+  if (!gym || gym.feedback?.done || gym.question.kind !== "numeric") return;
+  gym.picked = key === "delete" ? backspaceDigit(gym.picked) : applyDigit(gym.picked, key, digitLimit(gym.question));
+  render();
+}
+
+function gymFeedback(question) {
+  const feedback = gym.feedback;
+  if (!feedback) return "";
+  if (!feedback.done) {
+    return el("div", { class: "coach coach-hint", "data-gym-feedback": "hint", role: "status" }, [
+      el("p", { class: "coach-title" }, "Not yet. Here is a hint."),
+      el("p", {}, question.hint),
+    ]);
+  }
+  const track = TRACKS.find((item) => item.id === question.track);
+  const title = feedback.solved
+    ? (gym.tries === 1 ? "⭐⭐⭐ Yes! First try!" : "⭐ You got it!")
+    : `The answer is ${answerLabel(question, question.answer)}.`;
+  return el("div", { class: `coach ${feedback.solved ? "coach-right" : "coach-miss"}`, "data-gym-feedback": feedback.solved ? "right" : "miss", role: "status" }, [
+    el("p", { class: "coach-title" }, title),
+    el("p", {}, question.explanation),
+    feedback.change === "up" ? el("p", { class: "coach-level", "data-level-up": String(feedback.level) }, `🎉 Level up! ${track?.name || ""} is now Level ${feedback.level}.`) : "",
+    feedback.change === "down" ? el("p", { class: "coach-level" }, `${track?.name || "This skill"} moves to Level ${feedback.level} for a little more practice.`) : "",
+    feedback.mastered ? el("p", { class: "coach-level" }, `🎉 You have mastered the word ${question.word}!`) : "",
+  ]);
+}
+
+function renderGym() {
+  const question = gym.question;
+  const done = Boolean(gym.feedback?.done);
+  const track = TRACKS.find((item) => item.id === question.track);
+  const tag = track
+    ? `${track.icon} ${track.name} · Level ${question.level}`
+    : question.isNew ? "📚 New word!" : "📚 Word";
+  const last = gym.pos >= gym.plan.length - 1;
+  return el("section", { class: "card", "data-screen": "gym", "data-gym-mode": gym.mode, "data-kind": question.kind, "data-answer": answerLabel(question, question.answer) }, [
+    el("div", { class: "top" }, [
+      el("p", { class: "eyebrow" }, gymTitle()),
+      el("button", { type: "button", class: "text-button", onClick: goHome }, "Quit"),
+      el("p", { class: "count" }, `${gym.pos + 1} of ${gym.plan.length} · ⭐ ${gym.earned}`),
+    ]),
+    el("div", { class: "track", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(gym.plan.length), "aria-valuenow": String(gym.pos + (done ? 1 : 0)), "aria-label": "Questions done" }, [
+      el("span", { style: `width:${((gym.pos + (done ? 1 : 0)) / gym.plan.length) * 100}%` }),
+    ]),
+    el("p", { class: "gym-tag" }, tag),
+    el("p", { class: "prompt" }, question.prompt),
+    question.quote ? el("blockquote", { class: "quote" }, question.quote) : "",
+    figureFor(question),
+    done ? "" : gymFeedback(question),
+    gymControls(question, done),
+    done ? gymFeedback(question) : "",
+    el("div", { class: "stack" }, [
+      done
+        ? el("button", { class: "primary", type: "button", "data-gym-next": "true", onClick: gymNext }, last ? "Finish" : "Next")
+        : el("button", { class: "primary", type: "button", "data-submit": "true", disabled: canonical(question, gym.picked) ? null : "true", onClick: gymCheck }, gym.tries ? "Check again" : "Check"),
+    ]),
+  ]);
+}
+
+function renderGymDone() {
+  const total = gym.earned + gym.bonus;
+  const changes = TRACKS.map((track) => ({ track, from: gym.startLevels[track.id], to: trackState(gymData, track.id).level })).filter((row) => row.from !== row.to);
+  return el("section", { class: "card", "data-screen": "gymdone", "data-earned": String(total) }, [
+    el("p", { class: "eyebrow" }, `${gymTitle()} finished`),
+    el("h1", {}, `+${total} ⭐`),
+    el("p", { class: "lede" }, `${gym.firstTry} of ${gym.plan.length} right on the first try.`),
+    gym.bonus ? el("p", { class: "status" }, `Daily bonus: +${gym.bonus} stars`) : "",
+    changes.length ? el("ul", { class: "level-list" }, changes.map((row) => el("li", {}, row.to > row.from
+      ? `🎉 ${row.track.icon} ${row.track.name}: Level ${row.from} → Level ${row.to}`
+      : `${row.track.icon} ${row.track.name}: Level ${row.to} for a little more practice`))) : "",
+    gym.mastered.length ? el("p", { class: "hint" }, `Words mastered: ${gym.mastered.join(", ")}`) : "",
+    rankCard(),
+    el("div", { class: "stack" }, [
+      el("button", { class: "primary", type: "button", "data-gym-again": "true", onClick: () => startGym(gym.mode, gym.trackId) }, "Play again"),
+      gym.mode === "track" ? el("button", { class: "secondary", type: "button", onClick: () => { screen = "gymhome"; render(); } }, "Pick another skill") : "",
+      el("button", { class: "secondary", type: "button", onClick: goHome }, "All subjects"),
     ]),
   ]);
 }
@@ -212,7 +549,7 @@ function passageBox() {
   if (!passageText) return "";
   const box = el("details", { class: "passage", open: "true" });
   box.append(el("summary", {}, passageTitle || "Passage"));
-  box.append(el("p", {}, passageText));
+  for (const paragraph of passageText.split(/\n\s*\n/)) box.append(el("p", {}, paragraph));
   return box;
 }
 
@@ -286,6 +623,7 @@ function openSet(set) {
 
 function goHome() {
   screen = "home";
+  gym = null;
   practice = null;
   confirmErase = false;
   parentUnlocked = false;
@@ -419,6 +757,7 @@ function renderParent() {
     parentStreakLine(),
     report.weeks.length ? trendChart(report) : el("p", {}, "No saved scores yet."),
     el("div", { class: "table-wrap" }, [progressTable(report.rows)]),
+    gymSection(),
     renderAccount(),
     el("div", { class: "stack" }, [
       el("button", { type: "button", class: "secondary", onClick: () => downloadCsv(report.rows) }, "Export CSV"),
@@ -760,6 +1099,30 @@ function trendChart(report) {
   ]);
 }
 
+function gymSection() {
+  gymData = loadGym(localStorage);
+  const rows = gymReport(gymData, TRACKS);
+  const words = wordCounts(gymData, WORDS);
+  const rank = rankFor(gymData.stars);
+  return el("div", { "data-parent-gym": "true" }, [
+    el("h2", {}, "Brain Gym"),
+    el("p", {}, `${gymData.stars} stars (${rank.name}) over ${gymData.sessions} finished ${gymData.sessions === 1 ? "session" : "sessions"}. Levels run from 1 to ${MAX_LEVEL}. Level 2 is about the middle of grade 3, and levels 4 to ${MAX_LEVEL} are grade 4 and 5 work. A skill moves up after 3 first-try answers in a row.`),
+    el("div", { class: "table-wrap" }, [
+      el("table", { class: "cars progress-table" }, [
+        el("thead", {}, [el("tr", {}, ["Skill", "Level", "Working on", "Right on first try", "Last practiced"].map((label) => el("th", {}, label)))]),
+        el("tbody", {}, rows.map((row) => el("tr", {}, [
+          el("td", {}, row.name),
+          el("td", {}, String(row.level)),
+          el("td", {}, row.working),
+          el("td", {}, row.total ? `${row.right} of ${row.total} (${row.percent}%)` : "Not started"),
+          el("td", {}, row.last || ""),
+        ]))),
+      ]),
+    ]),
+    el("p", {}, `Word Gym: ${words.mastered} of ${words.total} words mastered, ${words.seen} seen so far. A word is mastered after 3 first-try answers in a row.`),
+  ]);
+}
+
 function progressTable(rows) {
   const table = el("table", { class: "cars progress-table" }, [
     el("thead", {}, [el("tr", {}, ["Week", "Date", "Subject", "Set", "Auto score", "Written to review"].map((label) => el("th", {}, label)))]),
@@ -793,19 +1156,26 @@ function el(tag, attrs = {}, children = []) {
 }
 
 function render() {
-  document.title = screen === "home" || screen === "math" ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
-  document.body.dataset.round = setId || "home";
+  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent"].includes(screen);
+  if ((screen === "gym" || screen === "gymdone") && !gym) screen = "home";
+  document.title = plain ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
+  document.body.dataset.round = plain ? "home" : setId || "home";
   app.replaceChildren();
   const shell = el("main", { class: "shell" });
   if (screen === "home") shell.append(renderHome());
   else if (screen === "math") shell.append(renderMath());
+  else if (screen === "reading") shell.append(renderReadingList());
+  else if (screen === "gymhome") shell.append(renderGymHome());
+  else if (screen === "gym") shell.append(renderGym());
+  else if (screen === "gymdone") shell.append(renderGymDone());
   else if (screen === "pin") shell.append(renderPin());
   else if (screen === "parent") shell.append(renderParent());
   else if (screen === "start") shell.append(renderStart());
   else if (screen === "results") shell.append(renderResults());
   else if (screen === "practice") shell.append(renderPractice());
   else shell.append(renderQuestion());
-  if (celebration && screen === "results") shell.append(renderCelebration(celebration));
+  if (celebration && (screen === "results" || screen === "gymdone")) shell.append(renderCelebration(celebration));
+  else if (celebration) celebration = null;
   app.append(shell);
   app.append(lockButton());
 }
@@ -998,7 +1368,7 @@ function typeDigit(key) {
   const question = QUESTIONS[index];
   if (state.answers[question.id] || question.kind !== "numeric") return;
   const current = state.drafts[question.id] || "";
-  const next = key === "delete" ? backspaceDigit(current) : applyDigit(current, key);
+  const next = key === "delete" ? backspaceDigit(current) : applyDigit(current, key, digitLimit(question));
   state = setDraft(state, question, next);
   saveState();
   render();
@@ -1175,7 +1545,7 @@ function practiceKeypad() {
     class: key === "delete" ? "key ghost" : "key",
     "aria-label": key === "delete" ? "Delete" : null,
     onClick: () => {
-      practice.picked = key === "delete" ? backspaceDigit(practice.picked) : applyDigit(practice.picked, key);
+      practice.picked = key === "delete" ? backspaceDigit(practice.picked) : applyDigit(practice.picked, key, digitLimit(QUESTIONS[practice.index]));
       render();
     },
   }, key === "delete" ? "Delete" : key)));
@@ -1219,7 +1589,9 @@ function drawFigure(question) {
   const kind = question.figure;
   if (kind === "tenthsLesson") return tenthsLesson();
   if (kind === "tenthsStrip") return tenthsStrip(question.stripShaded ?? 0, question.stripLabel || "");
-  if (kind === "tenthsLine") return tenthsNumberLine(question.lineTenths);
+  if (kind === "tenthsLine") return tenthsNumberLine(question.lineTenths, Boolean(question.hideLineLabel));
+  if (kind === "fractionBar") return fractionBar(question.barParts ?? 2, question.stripShaded ?? 0);
+  if (kind === "rect") return labeledRect(question.rectW, question.rectH);
   if (kind === "eighths") return eighthsRect(question.stripShaded ?? 0);
   if (kind === "coordGrid") return coordGrid(question.pointX, question.pointY, question.pointLabel || "A");
   if (kind === "stamps") return stamps();
@@ -1257,14 +1629,14 @@ function tenthsStrip(shaded, label) {
   return wrap;
 }
 
-function tenthsNumberLine(tenths) {
+function tenthsNumberLine(tenths, hideLabel = false) {
   const svg = svgEl("svg", { viewBox: "0 0 440 100", role: "img", class: "drawing tenths-line", "aria-hidden": "true" });
   svg.append(svgEl("line", { x1: 30, y1: 44, x2: 410, y2: 44, stroke: "#243044", "stroke-width": 3, "stroke-linecap": "round" }));
   for (let index = 0; index <= 10; index += 1) {
     const x = 30 + index * 38;
-    const tall = index === 0 || index === 5 || index === 10 || index === tenths;
+    const tall = index === 0 || index === 5 || index === 10 || (index === tenths && !hideLabel);
     svg.append(svgEl("line", { x1: x, y1: tall ? 28 : 36, x2: x, y2: tall ? 60 : 52, stroke: "#243044", "stroke-width": 2, "stroke-linecap": "round" }));
-    const label = index === 0 ? "0" : index === 10 ? "1" : index === 5 ? "0.5" : index === tenths ? `0.${index}` : "";
+    const label = index === 0 ? "0" : index === 10 ? "1" : index === 5 ? "0.5" : index === tenths && !hideLabel ? `0.${index}` : "";
     if (label) {
       const node = svgEl("text", { x, y: 84, "text-anchor": "middle", "font-size": "16", fill: "#243044", "font-weight": "700" });
       node.textContent = label;
@@ -1289,6 +1661,38 @@ function tenthsLesson() {
     ]),
     tenthsNumberLine(4),
   ]);
+}
+
+function fractionBar(parts, shaded) {
+  const width = 320 / parts;
+  const svg = svgEl("svg", { viewBox: "0 0 340 90", role: "img", class: "drawing", "aria-hidden": "true" });
+  for (let index = 0; index < parts; index += 1) {
+    svg.append(svgEl("rect", {
+      x: 10 + index * width,
+      y: 12,
+      width,
+      height: 66,
+      fill: index < shaded ? "#1c8f72" : "#fff7ea",
+      stroke: "#243044",
+      "stroke-width": 3,
+    }));
+  }
+  return svg;
+}
+
+function labeledRect(across, down) {
+  const scale = Math.min(220 / across, 130 / down);
+  const width = across * scale;
+  const height = down * scale;
+  const left = 84 + (220 - width) / 2;
+  const svg = svgEl("svg", { viewBox: "0 0 320 190", role: "img", class: "drawing", "aria-hidden": "true" });
+  svg.append(svgEl("rect", { x: left, y: 12, width, height, rx: 4, fill: "#e5f6f0", stroke: "#243044", "stroke-width": 3 }));
+  const bottom = svgEl("text", { x: left + width / 2, y: height + 38, "text-anchor": "middle", "font-size": "20", "font-weight": "700", fill: "#243044" });
+  bottom.textContent = `${across} cm`;
+  const side = svgEl("text", { x: left - 10, y: 12 + height / 2 + 7, "text-anchor": "end", "font-size": "20", "font-weight": "700", fill: "#243044" });
+  side.textContent = `${down} cm`;
+  svg.append(bottom, side);
+  return svg;
 }
 
 function eighthsRect(shaded) {
@@ -1414,6 +1818,19 @@ function baskets() {
     ]),
   ]);
 }
+
+document.addEventListener("keydown", (event) => {
+  if (screen !== "gym" || !gym || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    if (gym.feedback?.done) gymNext();
+    else gymCheck();
+    return;
+  }
+  if (gym.question.kind !== "numeric") return;
+  if (/^\d$/.test(event.key)) gymType(event.key);
+  else if (event.key === "Backspace") gymType("delete");
+});
 
 initAccount();
 render();

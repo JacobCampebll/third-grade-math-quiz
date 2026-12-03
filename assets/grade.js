@@ -6,11 +6,16 @@ export function blankState() {
   return { answers: {}, drafts: {} };
 }
 
+export function digitLimit(question) {
+  const limit = Math.floor(Number(question?.maxDigits));
+  return limit >= 1 && limit <= 6 ? limit : 3;
+}
+
 export function canonical(question, raw) {
   if (!question) return null;
   if (question.kind === "numeric") {
     const text = String(raw ?? "").trim();
-    if (!/^(0|[1-9]\d{0,2})$/.test(text)) return null;
+    if (!/^(0|[1-9]\d*)$/.test(text) || text.length > digitLimit(question)) return null;
     return text;
   }
   if (question.kind === "true_false") {
@@ -45,10 +50,10 @@ export function canonicalWritten(raw) {
   return text;
 }
 
-export function applyDigit(current, digit) {
+export function applyDigit(current, digit, limit = 3) {
   if (!/^\d$/.test(digit)) return current;
   const next = `${current}${digit}`.replace(/^0+(?=\d)/, "");
-  return next.slice(0, 3);
+  return next.slice(0, limit);
 }
 
 export function backspaceDigit(current) {

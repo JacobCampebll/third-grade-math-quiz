@@ -6,6 +6,7 @@ import { QUESTIONS as ROUND3 } from "../assets/questions-r3.js";
 import { QUESTIONS as ROUND4 } from "../assets/questions-r4.js";
 import { QUESTIONS as READING } from "../assets/reading.js";
 import { QUESTIONS as VOCAB } from "../assets/vocabulary.js";
+import { PASSAGE_SETS } from "../assets/passages.js";
 import { SKILLS, STYLES } from "../assets/taxonomy.js";
 
 const BANKS = [
@@ -15,6 +16,7 @@ const BANKS = [
   ["round 4", ROUND4],
   ["reading", READING],
   ["vocabulary", VOCAB],
+  ...PASSAGE_SETS.map((set) => [set.id, set.questions]),
 ];
 
 function allQuestions() {
@@ -56,7 +58,7 @@ test("every question has a skill and a style from the allowed lists", () => {
       if (question.style === "passage_question") assert.equal(question.kind, "choice", question.id);
     }
   }
-  assert.equal(count, 134);
+  assert.equal(count, 164);
   for (const skill of SKILLS) assert.ok(usedSkills.has(skill), `unused skill ${skill}`);
   for (const style of STYLES) assert.ok(usedStyles.has(style), `unused style ${style}`);
 });
