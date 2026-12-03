@@ -1,4 +1,4 @@
-const CACHE_NAME = "g3-study-v7";
+const CACHE_NAME = "g3-study-v8";
 
 // A document is this worker's own directory (with or without a trailing
 // slash) or any HTML file. The directory is "/" at the site root and the
@@ -16,8 +16,11 @@ const SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./assets/styles.css?v=study5",
-  "./assets/quiz.js?v=study5",
+  "./assets/styles.css?v=study6",
+  "./assets/quiz.js?v=study6",
+  "./assets/account.js?v=study6",
+  "./assets/supabase-config.js",
+  "./assets/supabase.js?v=study6",
   "./assets/questions.js?v=study5",
   "./assets/questions-r1.js?v=study5",
   "./assets/questions-r3.js?v=study5",
