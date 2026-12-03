@@ -13,6 +13,7 @@ export const DAILY_MATH = 8;
 export const DAILY_WORDS = 2;
 export const MASTERED_BOX = 3;
 export const TOP_BOX = 4;
+export const KEEP_DAYS = 70;
 
 export const RANKS = [
   { stars: 0, name: "Rookie", icon: "🌱" },
@@ -29,7 +30,7 @@ export const RANKS = [
 ];
 
 export function blankGym() {
-  return { tracks: {}, words: {}, stars: 0, sessions: 0, dailyDone: "", sprintBest: 0, sprintPlays: 0 };
+  return { tracks: {}, words: {}, stars: 0, sessions: 0, dailyDone: "", sprintBest: 0, sprintPlays: 0, days: {} };
 }
 
 function wholeNumber(value, fallback = 0) {
@@ -77,7 +78,33 @@ export function sanitizeGym(raw) {
   gym.dailyDone = isDay(raw.dailyDone) ? raw.dailyDone : "";
   gym.sprintBest = wholeNumber(raw.sprintBest);
   gym.sprintPlays = wholeNumber(raw.sprintPlays);
+  if (raw.days && typeof raw.days === "object") {
+    const kept = Object.keys(raw.days).filter((day) => isDay(day) && raw.days[day] && typeof raw.days[day] === "object").sort().slice(-KEEP_DAYS);
+    for (const day of kept) gym.days[day] = cleanDay(raw.days[day]);
+  }
   return gym;
+}
+
+function cleanDay(raw) {
+  return {
+    q: wholeNumber(raw?.q),
+    right: wholeNumber(raw?.right),
+    stars: wholeNumber(raw?.stars),
+    sessions: wholeNumber(raw?.sessions),
+    sprints: wholeNumber(raw?.sprints),
+  };
+}
+
+// Adds to one day's totals and drops days older than the newest KEEP_DAYS.
+function logDay(gym, today, add) {
+  if (!isDay(today)) return gym.days || {};
+  const days = { ...(gym.days || {}) };
+  const row = cleanDay(days[today]);
+  for (const key of Object.keys(add)) row[key] += add[key];
+  days[today] = row;
+  const keys = Object.keys(days).sort();
+  for (const old of keys.slice(0, Math.max(0, keys.length - KEEP_DAYS))) delete days[old];
+  return days;
 }
 
 export function loadGym(storage) {
@@ -129,7 +156,7 @@ export function recordAnswer(gym, trackId, { tries, solved }, today) {
   track.best = Math.max(track.best, track.level);
   const stars = starsFor(tries, solved);
   return {
-    gym: { ...gym, tracks: { ...gym.tracks, [trackId]: track }, stars: gym.stars + stars },
+    gym: { ...gym, tracks: { ...gym.tracks, [trackId]: track }, stars: gym.stars + stars, days: logDay(gym, today, { q: 1, right: firstTry ? 1 : 0, stars }) },
     stars,
     change,
     level: track.level,
@@ -147,6 +174,7 @@ export function recordWord(gym, word, { tries, solved }, today) {
       ...gym,
       words: { ...gym.words, [word]: { box, seen: before.seen + 1, last: today } },
       stars: gym.stars + stars,
+      days: logDay(gym, today, { q: 1, right: firstTry ? 1 : 0, stars }),
     },
     stars,
     box,
@@ -163,16 +191,17 @@ export function finishSession(gym, { daily }, today) {
       sessions: gym.sessions + 1,
       stars: gym.stars + bonus,
       dailyDone: daily ? today : gym.dailyDone,
+      days: logDay(gym, today, { sessions: 1, stars: bonus }),
     },
     bonus,
   };
 }
 
 // Saves a finished Fact Sprint. stars is what the run earned.
-export function recordSprint(gym, score, stars) {
+export function recordSprint(gym, score, stars, today = "") {
   const best = Math.max(gym.sprintBest || 0, score);
   return {
-    gym: { ...gym, stars: gym.stars + stars, sprintBest: best, sprintPlays: (gym.sprintPlays || 0) + 1 },
+    gym: { ...gym, stars: gym.stars + stars, sprintBest: best, sprintPlays: (gym.sprintPlays || 0) + 1, days: logDay(gym, today, { sprints: 1, stars }) },
     newBest: score > (gym.sprintBest || 0) && score > 0,
     best,
   };
@@ -274,4 +303,44 @@ export function gymReport(gym, tracks) {
       last: row.last,
     };
   });
+}
+
+function shiftDay(day, by) {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, date + by)).toISOString().slice(0, 10);
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function span(gym, end, length) {
+  const rows = [];
+  for (let back = length - 1; back >= 0; back -= 1) {
+    const day = shiftDay(end, -back);
+    const [year, month, date] = day.split("-").map(Number);
+    rows.push({ day, label: WEEKDAYS[new Date(Date.UTC(year, month - 1, date)).getUTCDay()], ...cleanDay(gym.days?.[day]) });
+  }
+  const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+  const q = sum("q");
+  const right = sum("right");
+  return {
+    rows,
+    q,
+    right,
+    stars: sum("stars"),
+    sessions: sum("sessions"),
+    sprints: sum("sprints"),
+    daysPracticed: rows.filter((row) => row.q + row.sessions + row.sprints > 0).length,
+    percent: q ? Math.round((right / q) * 100) : null,
+  };
+}
+
+// The last 7 days ending today, and the 7 days before that for comparison.
+export function weekSummary(gym, today) {
+  if (!isDay(today)) return null;
+  return { week: span(gym, today, 7), before: span(gym, shiftDay(today, -7), 7) };
+}
+
+// Skills with enough answers to judge, weakest first.
+export function focusSkills(report, minimum = 6) {
+  return report.filter((row) => row.total >= minimum).sort((left, right) => left.percent - right.percent);
 }

@@ -33,7 +33,7 @@ import {
   saveQuizState,
   scoreState,
   setDraft,
-} from "./grade.js?v=study11";
+} from "./grade.js?v=study12";
 import {
   completionDates,
   describeStreak,
@@ -62,9 +62,9 @@ import {
   verifyPastedLink,
   writeActiveProfile,
 } from "./account.js?v=study7";
-import { playCue, soundsEnabled, writeSoundPref } from "./fun.js?v=study11";
+import { playCue, soundsEnabled, writeSoundPref } from "./fun.js?v=study12";
 
-import { MAX_LEVEL, TRACKS, makeQuestion } from "./gym-math.js?v=study11";
+import { MAX_LEVEL, TRACKS, makeQuestion } from "./gym-math.js?v=study12";
 import {
   DAILY_BONUS,
   finishSession,
@@ -77,15 +77,18 @@ import {
   rankFor,
   recordAnswer,
   recordSprint,
+  focusSkills,
+  weekSummary,
   recordWord,
   saveGym,
   trackState,
   wordCounts,
-} from "./gym.js?v=study11";
-import { WORDS, wordQuestion } from "./words.js?v=study11";
-import { KINGDOM_COLS, KINGDOM_ROWS, kingdomFor, newPieces } from "./kingdom.js?v=study11";
-import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study11";
-import { PASSAGE_SETS } from "./passages.js?v=study11";
+} from "./gym.js?v=study12";
+import { WORDS, wordQuestion } from "./words.js?v=study12";
+import { KINGDOM_COLS, KINGDOM_ROWS, kingdomFor, newPieces } from "./kingdom.js?v=study12";
+import { badgesFor, earnedIds, newBadges } from "./badges.js?v=study12";
+import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study12";
+import { PASSAGE_SETS } from "./passages.js?v=study12";
 import {
   LESSONS_SEEN_KEY,
   answerCousin,
@@ -96,7 +99,7 @@ import {
   skillTitle,
   skillsInQuestions,
   unseenSkills,
-} from "./lessons.js?v=study11";
+} from "./lessons.js?v=study12";
 
 const SETS = {
   r1: { id: "r1", subject: "Math", title: "Math quiz", eyebrow: "Round 1", storageKey: "g3-math-quiz-v1", questions: ROUND1, intro: "24 questions about multiplication. No timer. One question at a time.", passage: "" },
@@ -271,6 +274,7 @@ function renderHome() {
     ]),
     el("div", { class: "home-stats" }, [streakBadge(), rankCard()]),
     kingdomPanel(gymData.stars),
+    badgeStrip(),
     tile({
       attrs: { "data-daily": dailyDone ? "done" : "ready" },
       tone: dailyDone ? "green" : "yellow",
@@ -423,7 +427,7 @@ function startGym(mode, trackId = "") {
     : mode === "words" ? planWords(8) : planTrack(trackId, 8);
   const startLevels = {};
   for (const track of TRACKS) startLevels[track.id] = trackState(gymData, track.id).level;
-  gym = { mode, trackId, plan, pos: 0, question: null, picked: "", wrong: [], tries: 0, feedback: null, earned: 0, firstTry: 0, bonus: 0, startLevels, startStars: gymData.stars, usedWords: [], seen: [], mastered: [] };
+  gym = { mode, trackId, plan, pos: 0, question: null, picked: "", wrong: [], tries: 0, feedback: null, earned: 0, firstTry: 0, bonus: 0, startLevels, startStars: gymData.stars, startBadges: earnedIds(badgeContext()), usedWords: [], seen: [], mastered: [] };
   loadGymQuestion();
   screen = "gym";
   render();
@@ -625,6 +629,7 @@ function renderGymDone() {
       ? `🎉 ${row.track.name}: Level ${row.from} → Level ${row.to}`
       : `${row.track.name}: Level ${row.to} for a little more practice`))) : "",
     gym.mastered.length ? el("p", { class: "hint" }, `Words mastered: ${gym.mastered.join(", ")}`) : "",
+    newBadgeNote(gym.startBadges),
     kingdomPanel(gymData.stars, gym.startStars),
     rankCard(),
     el("div", { class: "stack" }, [
@@ -679,6 +684,149 @@ function kingdomPanel(stars, before = null) {
   ]);
 }
 
+function badgeContext() {
+  const levels = TRACKS.map((track) => trackState(gymData, track.id).level);
+  const words = wordCounts(gymData, WORDS);
+  return {
+    stars: gymData.stars,
+    sessions: gymData.sessions,
+    sprintPlays: gymData.sprintPlays,
+    dailyDone: Boolean(gymData.dailyDone),
+    bestStreak: streakInfo().best,
+    topLevel: Math.max(...levels),
+    lowLevel: Math.min(...levels),
+    wordsMastered: words.mastered,
+    wordsTotal: words.total,
+    sprintBest: gymData.sprintBest,
+    kingdomDone: kingdomFor(gymData.stars).next === null,
+  };
+}
+
+// Pictures for the badges. Each letter is one small brick.
+const BADGE_ART = {
+  shoe: ["......bb..", ".....bbb..", "bb..bbbb..", "bbbbbbbbbb", "bbbbbbbbbb", "wwwwwwwwww"],
+  rocket: ["...r...", "..rrr..", "..www..", "..wbw..", "..www..", ".rwwwr.", ".r.y.r."],
+  flame: ["...o...", "..oo...", "..ooo..", ".oooo.o", ".oyyooo", "ooyyyoo", "ooyyyoo", ".oyyyo."],
+  star: ["....y....", "...yyy...", "yyyyyyyyy", ".yyyyyyy.", "..yyyyy..", "..yyyyy..", ".yyy.yyy.", ".y.....y."],
+  stairs: ["......kr", "......k.", "....ssss", "....ssss", "..ssssss", "..ssssss", "ssssssss"],
+  mountain: ["....kr...", "....k....", "....w....", "...www...", "..sssss..", ".sssssss.", "sssssssss"],
+  shield: ["bbbybbb", "bbbybbb", "yyyyyyy", "bbbybbb", "bbbybbb", ".bbybb.", "..bbb..", "...b..."],
+  book: ["gggg.gggg", "gwwwgwwwg", "gwwwgwwwg", "gwwwgwwwg", "ggggggggg"],
+  bolt: ["...yyy", "..yyy.", ".yyy..", "yyyyyy", "..yyy.", ".yyy..", "yyy...", "yy...."],
+  crown: ["y...y...y", "yy.yyy.yy", "yyyyyyyyy", "yryybyyry", "yyyyyyyyy"],
+};
+
+// A badge is a brick with a picture window. A locked badge is a grey brick
+// with the picture as a shadow, so the shape hints at what it is.
+function badgeArt(badge, earned) {
+  const color = earned ? BRICK[badge.tone] || BRICK.b : ["#ddd7c9", "#bbb3a2", "#8d8676"];
+  const svg = svgEl("svg", { viewBox: "0 0 80 86", class: earned ? "badge-art" : "badge-art locked", "aria-hidden": "true", focusable: "false" });
+  for (const x of [16, 48]) {
+    svg.append(svgEl("rect", { x, y: 1, width: 16, height: 8, rx: 2.5, fill: color[0], stroke: color[1], "stroke-width": 1.2 }));
+  }
+  svg.append(svgEl("rect", { x: 2, y: 7, width: 76, height: 77, rx: 8, fill: color[0], stroke: color[1], "stroke-width": 1.4 }));
+  svg.append(svgEl("rect", { x: 4, y: 76, width: 72, height: 6, rx: 3, fill: color[1], opacity: 0.55 }));
+  const windowHeight = badge.label ? 46 : 60;
+  svg.append(svgEl("rect", { x: 9, y: 14, width: 62, height: windowHeight, rx: 6, fill: earned ? "#fff" : "#efeadf" }));
+  const rows = BADGE_ART[badge.art] || BADGE_ART.star;
+  const cols = Math.max(...rows.map((row) => row.length));
+  const cell = Math.min(54 / cols, (windowHeight - 8) / rows.length);
+  const left = 40 - (cols * cell) / 2;
+  const top = 14 + (windowHeight - rows.length * cell) / 2;
+  rows.forEach((row, rowIndex) => {
+    [...row].forEach((letter, col) => {
+      const brick = BRICK[letter];
+      if (!brick) return;
+      svg.append(svgEl("rect", {
+        x: left + col * cell,
+        y: top + rowIndex * cell,
+        width: cell,
+        height: cell,
+        fill: earned ? brick[0] : "#cfc8b8",
+        stroke: earned ? brick[1] : "#bbb3a2",
+        "stroke-width": 0.5,
+      }));
+    });
+  });
+  if (badge.label) {
+    const text = svgEl("text", { x: 40, y: 69, "text-anchor": "middle", "dominant-baseline": "central", "font-size": badge.label.length > 3 ? 12 : 14, "font-weight": 900, fill: color[2] });
+    text.textContent = badge.label;
+    svg.append(text);
+  }
+  return svg;
+}
+
+function badgeStrip() {
+  const all = badgesFor(badgeContext());
+  const earned = all.filter((badge) => badge.earned);
+  return el("button", { type: "button", class: "badge-strip", "data-badges": String(earned.length), onClick: () => { screen = "badges"; render(); } }, [
+    el("span", { class: "badge-strip-title" }, `Badges: ${earned.length} of ${all.length}`),
+    el("span", { class: "badge-strip-icons", "aria-hidden": "true" }, earned.length ? earned.slice(-6).map((badge) => badgeArt(badge, true)) : "Tap to see what you can earn"),
+  ]);
+}
+
+function newBadgeNote(beforeIds) {
+  const fresh = newBadges(beforeIds || [], badgeContext());
+  if (!fresh.length) return "";
+  return el("div", { class: "badge-new", "data-badge-new": fresh.map((badge) => badge.id).join(" ") }, [
+    el("span", { class: "badge-new-art", "aria-hidden": "true" }, fresh.map((badge) => badgeArt(badge, true))),
+    el("span", {}, `New badge: ${fresh.map((badge) => badge.name).join(", ")}!`),
+  ]);
+}
+
+function renderBadges() {
+  gymData = loadGym(localStorage);
+  const all = badgesFor(badgeContext());
+  return el("section", { class: "card", "data-screen": "badges" }, [
+    el("p", { class: "eyebrow" }, "Badges"),
+    el("h1", {}, `${all.filter((badge) => badge.earned).length} of ${all.length} earned`),
+    el("ul", { class: "badge-grid" }, all.map((badge) => el("li", { class: badge.earned ? "badge earned" : "badge", "data-badge": badge.id }, [
+      el("span", { class: "badge-icon", "aria-hidden": "true" }, [badgeArt(badge, badge.earned)]),
+      el("span", { class: "badge-name" }, badge.name),
+      el("span", { class: "badge-how" }, badge.earned ? "Earned!" : badge.how),
+    ]))),
+    el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "secondary", onClick: goHome }, "All subjects"),
+    ]),
+  ]);
+}
+
+function weekSection() {
+  const summary = weekSummary(gymData, todayString());
+  if (!summary) return "";
+  const { week, before } = summary;
+  const focus = focusSkills(gymReport(gymData, TRACKS));
+  const lines = [];
+  if (!week.daysPracticed) {
+    lines.push("No Brain Gym practice in the last 7 days.");
+  } else {
+    lines.push(`Practiced on ${week.daysPracticed} of the last 7 days: ${week.q} ${week.q === 1 ? "question" : "questions"}, ${week.percent == null ? "none scored" : `${week.percent}% right on the first try`}, ${week.stars} stars${week.sprints ? `, ${week.sprints} Fact ${week.sprints === 1 ? "Sprint" : "Sprints"}` : ""}.`);
+  }
+  if (before.daysPracticed) lines.push(`The 7 days before that: ${before.daysPracticed} ${before.daysPracticed === 1 ? "day" : "days"}, ${before.q} questions${before.percent == null ? "" : `, ${before.percent}% right on the first try`}.`);
+  if (focus.length) {
+    const weak = focus[0];
+    const strong = focus[focus.length - 1];
+    if (weak.percent < 70) lines.push(`Could use help: ${weak.name} (${weak.percent}% right on the first try, level ${weak.level}).`);
+    if (strong.id !== weak.id && strong.percent >= 80) lines.push(`Strongest: ${strong.name} (${strong.percent}%, level ${strong.level}).`);
+  }
+  if (gymData.sprintBest) lines.push(`Fact Sprint best: ${gymData.sprintBest} right in 60 seconds.`);
+  return el("div", { "data-parent-week": String(week.daysPracticed) }, [
+    el("h2", {}, "This week"),
+    ...lines.map((line) => el("p", {}, line)),
+    el("div", { class: "table-wrap" }, [
+      el("table", { class: "cars progress-table week-table" }, [
+        el("thead", {}, [el("tr", {}, ["Day", "Questions", "Right first try", "Stars"].map((label) => el("th", {}, label)))]),
+        el("tbody", {}, week.rows.map((row) => el("tr", {}, [
+          el("td", {}, `${row.label} ${row.day.slice(5)}`),
+          el("td", {}, row.q ? String(row.q) : "–"),
+          el("td", {}, row.q ? `${row.right} (${Math.round((row.right / row.q) * 100)}%)` : "–"),
+          el("td", {}, row.stars ? String(row.stars) : "–"),
+        ]))),
+      ]),
+    ]),
+  ]);
+}
+
 function stopSprint() {
   if (sprint?.timer) window.clearInterval(sprint.timer);
   if (sprint) sprint.timer = 0;
@@ -687,7 +835,7 @@ function stopSprint() {
 function startSprint() {
   stopSprint();
   gymData = loadGym(localStorage);
-  sprint = { score: 0, misses: 0, typed: "", last: "", fx: "", question: sprintQuestion(), ends: Date.now() + SPRINT_SECONDS * 1000, timer: 0, result: null, startStars: gymData.stars };
+  sprint = { score: 0, misses: 0, typed: "", last: "", fx: "", question: sprintQuestion(), ends: Date.now() + SPRINT_SECONDS * 1000, timer: 0, result: null, startStars: gymData.stars, startBadges: earnedIds(badgeContext()) };
   sprint.timer = window.setInterval(sprintTick, 200);
   screen = "sprint";
   render();
@@ -711,7 +859,7 @@ function finishSprint() {
   stopSprint();
   const stars = sprintStars(sprint.score);
   gymData = loadGym(localStorage);
-  const saved = recordSprint(gymData, sprint.score, stars);
+  const saved = recordSprint(gymData, sprint.score, stars, todayString());
   gymData = saved.gym;
   saveGym(localStorage, gymData);
   sprint.result = { stars, newBest: saved.newBest, best: saved.best };
@@ -776,6 +924,7 @@ function renderSprintDone() {
       ? el("p", { class: "status", "data-new-best": "true" }, "🏆 New best score!")
       : el("p", { class: "lede" }, `Your best is ${result.best}. Can you beat it?`),
     el("p", { class: "lede" }, result.stars ? `You earned ${result.stars} ${result.stars === 1 ? "star" : "stars"}.` : "Get 2 right to earn a star."),
+    newBadgeNote(sprint.startBadges),
     kingdomPanel(gymData.stars, sprint.startStars),
     el("div", { class: "stack" }, [
       el("button", { class: "primary", type: "button", "data-sprint-again": "true", onClick: startSprint }, "Sprint again"),
@@ -1542,6 +1691,7 @@ function gymSection() {
   const words = wordCounts(gymData, WORDS);
   const rank = rankFor(gymData.stars);
   return el("div", { "data-parent-gym": "true" }, [
+    weekSection(),
     el("h2", {}, "Brain Gym"),
     el("p", {}, `${gymData.stars} stars (${rank.name}) over ${gymData.sessions} finished ${gymData.sessions === 1 ? "session" : "sessions"}. Levels run from 1 to ${MAX_LEVEL}. Level 2 is about the middle of grade 3, and levels 4 to ${MAX_LEVEL} are grade 4 and 5 work. A skill moves up after 3 first-try answers in a row.`),
     el("div", { class: "table-wrap" }, [
@@ -1611,6 +1761,7 @@ function render() {
   else if (screen === "gymdone") shell.append(renderGymDone());
   else if (screen === "sprint") shell.append(renderSprint());
   else if (screen === "sprintdone") shell.append(renderSprintDone());
+  else if (screen === "badges") shell.append(renderBadges());
   else if (screen === "pin") shell.append(renderPin());
   else if (screen === "parent") shell.append(renderParent());
   else if (screen === "start") shell.append(renderStart());
