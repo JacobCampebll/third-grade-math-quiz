@@ -14,6 +14,7 @@ import {
   firstNameError,
   isSupabaseConfigured,
   magicLinkRedirect,
+  magicLinkToken,
   normalizeEmail,
   normalizeEmailCode,
   normalizeFirstName,
@@ -23,6 +24,7 @@ import {
   signOutLocal,
   stripAuthParams,
   verifyEmailCode,
+  verifyPastedLink,
   writeActiveProfile,
 } from "../assets/account.js";
 import { ANON_KEY_PLACEHOLDER, SUPABASE_ANON_KEY, SUPABASE_URL } from "../assets/supabase-config.js";
@@ -55,11 +57,12 @@ function fakeJwt(payload) {
   return `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${body}.signature`;
 }
 
-test("config keeps the project URL and a placeholder publishable key", () => {
+test("config keeps the project URL and a publishable key", () => {
   assert.equal(SUPABASE_URL, "https://tefhwaibxjbvlkpkqtfj.supabase.co");
-  assert.equal(SUPABASE_ANON_KEY, ANON_KEY_PLACEHOLDER);
   assert.equal(ANON_KEY_PLACEHOLDER, "YOUR_SUPABASE_ANON_KEY");
-  assert.equal(isSupabaseConfigured(), false);
+  assert.equal(SUPABASE_ANON_KEY === ANON_KEY_PLACEHOLDER, false);
+  assert.equal(SUPABASE_ANON_KEY.startsWith("sb_publishable_"), true);
+  assert.equal(isSupabaseConfigured(), true);
   assert.equal(isSupabaseConfigured({ url: SUPABASE_URL, anonKey: "sb_publishable_example" }), true);
   assert.equal(isSupabaseConfigured({ url: SUPABASE_URL, anonKey: fakeJwt({ role: "anon" }) }), true);
   assert.equal(isSupabaseConfigured({ url: SUPABASE_URL, anonKey: fakeJwt({ role: "service_role" }) }), false);
@@ -79,7 +82,10 @@ test("a study client is not created until a real publishable key is present", ()
     calls.push({ url, key, options });
     return { created: true };
   };
-  assert.deepEqual(createStudyClient(createClient), { client: null, reason: "unconfigured" });
+  assert.deepEqual(
+    createStudyClient(createClient, { url: SUPABASE_URL, anonKey: ANON_KEY_PLACEHOLDER }),
+    { client: null, reason: "unconfigured" },
+  );
   assert.equal(calls.length, 0);
   assert.deepEqual(createStudyClient(undefined, { url: SUPABASE_URL, anonKey: "sb_publishable_example" }), {
     client: null,
@@ -98,6 +104,7 @@ test("a study client is not created until a real publishable key is present", ()
   assert.equal(STUDY_AUTH_OPTIONS.autoRefreshToken, true);
   assert.equal(SCORE_KEYS.includes(AUTH_STORAGE_KEY), false);
   assert.equal(SCORE_KEYS.includes(ACTIVE_PROFILE_KEY), false);
+  assert.equal(createStudyClient(createClient).reason, "ready");
 });
 
 test("first names are a single name and emails are whatever the parent types", () => {
@@ -212,7 +219,7 @@ test("sign-in calls use the typed email and do not upload a last name", async ()
   assert.equal(calls[1][1].token, "123456");
 
   const skipped = await verifyEmailCode(client, { email: "parent@example.com", token: "12" });
-  assert.equal(skipped.error.message, "Type the 6-digit code from the email.");
+  assert.equal(skipped.error.message, "That code should be 6 digits.");
   assert.equal(calls.length, 2);
 
   const created = await createProfile(client, " Jackson ");
@@ -233,6 +240,33 @@ test("sign-in calls use the typed email and do not upload a last name", async ()
   await signOutLocal(client);
   assert.deepEqual(calls[5], ["out", { scope: "local" }]);
   assert.equal(safeAuthMessage({ message: "Bearer secret-token" }, "Try again."), "Try again.");
+});
+
+test("a pasted magic link is checked with its token hash", async () => {
+  const calls = [];
+  const client = {
+    auth: {
+      verifyOtp(args) {
+        calls.push(args);
+        return Promise.resolve({ data: { session: {} }, error: null });
+      },
+    },
+  };
+  const href = "https://tefhwaibxjbvlkpkqtfj.supabase.co/auth/v1/verify?token=abcDEF123456&type=magiclink&redirect_to=https%3A%2F%2Fjackson-study.netlify.app%2F";
+  assert.deepEqual(magicLinkToken(`Open this link: ${href}`), {
+    ok: true,
+    tokenHash: "abcDEF123456",
+    type: "magiclink",
+  });
+  assert.equal(magicLinkToken("https://tefhwaibxjbvlkpkqtfj.supabase.co/auth/v1/verify?token=signupToken1&type=signup").type, "signup");
+  const result = await verifyPastedLink(client, href);
+  assert.equal(result.error, null);
+  assert.deepEqual(calls, [{ token_hash: "abcDEF123456", type: "magiclink" }]);
+  assert.equal(magicLinkToken("https://jackson-study.netlify.app/").ok, false);
+  assert.equal(magicLinkToken("https://example.com/verify?token=short&type=other").ok, false);
+  const skipped = await verifyPastedLink(client, "not a link");
+  assert.equal(skipped.error.message, "Paste the sign-in link from the email.");
+  assert.equal(calls.length, 1);
 });
 
 test("the account screen stays optional when nobody is signed in", () => {

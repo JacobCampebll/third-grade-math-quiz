@@ -29,32 +29,25 @@ Then open `http://127.0.0.1:8765/`.
 
 The site is plain files in this repository (`index.html`, `manifest.json`, `sw.js`, and `assets/`, including the home-screen icons). Manifest and service-worker links are relative to the folder that contains those files, so the same copy works at the site root and under `/third-grade-math-quiz/`.
 
-Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v8`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
+Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v9`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
 
 ## Parent sign-in
 
 Sign-in is optional and lives behind the parent PIN, in **Parent account**. The child never signs in. The parent types an email address and Supabase sends a magic link. The address is not written into the code.
 
-On a laptop or a Safari tab, open the link in the same browser that asked for it. The session is saved in this device's local storage and refreshed automatically, so the iPad can stay signed in. Mail on an iPad opens links in Safari, which does not share storage with the Home Screen app. For that app, type the 6-digit code from the email into **Parent account**.
+Open that link in the same browser that asked for it. The session is saved on this device and refreshed automatically. On the iPad Home Screen app, open the link from Mail. If Mail opens Safari instead of the app, sign in from Safari. The same link can be pasted into **Parent account** so the Home Screen app gets the session. Use a code only if the email shows one. The Free plan locks email templates unless a custom SMTP provider is added, so the default message is a link and does not include a code.
 
 After sign-in, add or pick a **first name only**. This device remembers that child in `g3-active-profile-v1`. Signing out on one device uses a local sign-out, so the iPad stays signed in. Existing score keys are unchanged: `g3-math-quiz-v1`, `g3-math-quiz-r2`, `g3-math-quiz-r3`, `g3-math-quiz-r4`, `g3-reading-hw9`, `g3-vocab-hw9`, `g3-study-history-v1`, `g3-practice-days-v1`, and `g3-parent-pin`.
 
 The browser library is the vendored file `assets/supabase.js` (`@supabase/supabase-js` 2.120.0). The page does not load it from a CDN.
 
-### Where the publishable key goes
+### Publishable key
 
-The project URL is already in `assets/supabase-config.js`. The key is not in this repo.
-
-1. Open [Project Settings → API Keys](https://supabase.com/dashboard/project/tefhwaibxjbvlkpkqtfj/settings/api-keys) for project `tefhwaibxjbvlkpkqtfj`.
-2. Copy the **publishable** key (it starts with `sb_publishable_`). The legacy **anon** public key also works.
-3. Replace `YOUR_SUPABASE_ANON_KEY` in `assets/supabase-config.js` with that key.
-4. Deploy that file. Until the placeholder is replaced, the sign-in form stays off and the quizzes keep working.
-
-Do not paste the **secret** key or the **service_role** key into the file, into git, or into Netlify environment variables for this static site.
+The project URL and the publishable key are in `assets/supabase-config.js`. That key is the public client key. Do not replace it with the secret key or the service_role key, and do not put those in Netlify environment variables for this static site.
 
 ### Apply the profiles table
 
-Run `supabase/migrations/0001_profiles.sql` once in the [SQL editor](https://supabase.com/dashboard/project/tefhwaibxjbvlkpkqtfj/sql/new) for this project only. The site does not run it. The table stores `id`, `parent_id`, `first_name`, and `created_at`. Row level security lets the signed-in parent select, insert, update, and delete only rows where `parent_id` is their user id.
+`supabase/migrations/0001_profiles.sql` has been applied in the SQL editor for this project. The site does not run it. The table stores `id`, `parent_id`, `first_name`, and `created_at`. Row level security lets the signed-in parent select, insert, update, and delete only rows where `parent_id` is their user id. Anonymous requests are denied.
 
 ### Supabase dashboard settings
 
@@ -66,7 +59,7 @@ In project `tefhwaibxjbvlkpkqtfj`:
   - `http://127.0.0.1:8765/**`
   - `http://localhost:8765/**`
 - **Authentication → Sign In / Providers → Email.** Leave Email on. Magic link is the default. Leave "Allow new users to sign up" on until the parent account exists, then turn it off so strangers cannot create accounts.
-- **Authentication → Email templates.** In both **Magic Link** and **Confirm signup**, keep the confirmation link and add a line `Code: {{ .Token }}` so the Home Screen app can take the 6-digit code.
+- **Email templates.** On the Free plan these stay locked unless custom SMTP is added. Leave the default magic-link message as it is. It contains a link and no numeric code.
 - Do not enable anonymous sign-ins, phone sign-in, or other providers.
 - Stay on the Free plan. Do not add a credit card or a paid add-on. A free project can pause after a week with no traffic. Local quizzes still work while it is paused.
 

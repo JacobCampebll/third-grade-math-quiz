@@ -1,4 +1,4 @@
-import { ANON_KEY_PLACEHOLDER, SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js";
+import { ANON_KEY_PLACEHOLDER, SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js?v=study7";
 
 // New key for the child chosen on this device. Existing score, history, streak,
 // and PIN keys are not read or written here.
@@ -48,6 +48,28 @@ export function normalizeEmailCode(value) {
   const token = String(value ?? "").replace(/\s/g, "");
   if (!/^\d{6}$/.test(token)) return { ok: false, reason: "code" };
   return { ok: true, token };
+}
+
+const OTP_TYPES = new Set(["signup", "invite", "magiclink", "recovery", "email_change", "email"]);
+
+// The default magic-link email contains a verify URL, not a numeric code.
+export function magicLinkToken(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return { ok: false, reason: "link" };
+  const embedded = text.match(/https?:\/\/[^\s<>"']+/i);
+  const href = (embedded ? embedded[0] : text).replace(/[),.;]+$/, "");
+  let url;
+  try {
+    url = new URL(href);
+  } catch {
+    return { ok: false, reason: "link" };
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return { ok: false, reason: "link" };
+  const tokenHash = url.searchParams.get("token") || url.searchParams.get("token_hash");
+  if (!tokenHash || tokenHash.length < 8 || tokenHash.length > 2048) return { ok: false, reason: "link" };
+  const type = (url.searchParams.get("type") || "magiclink").toLowerCase();
+  if (!OTP_TYPES.has(type)) return { ok: false, reason: "link" };
+  return { ok: true, tokenHash, type };
 }
 
 export function normalizeFirstName(value) {
@@ -172,7 +194,7 @@ export async function verifyEmailCode(client, { email, token }) {
   const parsedEmail = normalizeEmail(email);
   const parsedToken = normalizeEmailCode(token);
   if (!parsedEmail.ok) return { data: null, error: { message: "Type the parent email address." } };
-  if (!parsedToken.ok) return { data: null, error: { message: "Type the 6-digit code from the email." } };
+  if (!parsedToken.ok) return { data: null, error: { message: "That code should be 6 digits." } };
   const first = await client.auth.verifyOtp({
     email: parsedEmail.email,
     token: parsedToken.token,
@@ -188,6 +210,14 @@ export async function verifyEmailCode(client, { email, token }) {
     });
   }
   return first;
+}
+
+export function verifyPastedLink(client, pasted) {
+  const parsed = magicLinkToken(pasted);
+  if (!parsed.ok) {
+    return Promise.resolve({ data: null, error: { message: "Paste the sign-in link from the email." } });
+  }
+  return client.auth.verifyOtp({ token_hash: parsed.tokenHash, type: parsed.type });
 }
 
 export function fetchProfiles(client) {

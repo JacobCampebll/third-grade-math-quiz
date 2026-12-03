@@ -41,7 +41,7 @@ import {
   recordPracticeDay,
   seedPracticeDays,
 } from "./streak.js?v=study5";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js?v=study7";
 import {
   accountView,
   clearActiveProfile,
@@ -58,8 +58,9 @@ import {
   signOutLocal,
   stripAuthParams,
   verifyEmailCode,
+  verifyPastedLink,
   writeActiveProfile,
-} from "./account.js?v=study6";
+} from "./account.js?v=study7";
 
 const SETS = {
   r1: { id: "r1", subject: "Math", title: "Math quiz", eyebrow: "Round 1", storageKey: "g3-math-quiz-v1", questions: ROUND1, intro: "24 questions about multiplication. No timer. One question at a time.", passage: "" },
@@ -102,6 +103,7 @@ const account = {
   profiles: [],
   linkSent: false,
   email: "",
+  link: "",
   code: "",
   name: "",
   message: "",
@@ -457,22 +459,40 @@ function renderAccount() {
         el("button", { type: "submit", class: "primary", "data-send-link": "true", disabled: account.busy ? "true" : null }, account.busy ? "Sending" : "Email me a sign-in link"),
       ]),
     ]));
-    body.push(el("form", { onSubmit: (event) => { event.preventDefault(); submitEmailCode(); } }, [
-      el("label", { class: "account-label", for: "account-code" }, "Code from the email"),
-      el("input", {
-        id: "account-code",
-        class: "account-field",
-        type: "text",
-        inputmode: "numeric",
-        autocomplete: "one-time-code",
-        value: account.code,
-        onInput: (event) => { account.code = event.target.value; },
-      }),
-      el("div", { class: "stack" }, [
-        el("button", { type: "submit", class: "secondary", "data-verify-code": "true", disabled: account.busy ? "true" : null }, "Use this code"),
+    body.push(el("p", { class: "account-note", "data-account-note": "link" }, "Open the link from the email. On the iPad Home Screen app, open it from Mail. If Mail opens Safari instead of the app, sign in from Safari, or paste the link below. Use a code only if the email shows one."));
+    body.push(el("details", { class: "account-extra" }, [
+      el("summary", {}, "Paste a link or a code"),
+      el("form", { onSubmit: (event) => { event.preventDefault(); submitPastedLink(); } }, [
+        el("label", { class: "account-label", for: "account-link" }, "Link from the email"),
+        el("input", {
+          id: "account-link",
+          class: "account-field",
+          type: "url",
+          inputmode: "url",
+          autocomplete: "off",
+          value: account.link,
+          onInput: (event) => { account.link = event.target.value; },
+        }),
+        el("div", { class: "stack" }, [
+          el("button", { type: "submit", class: "secondary", "data-paste-link": "true", disabled: account.busy ? "true" : null }, "Use this link"),
+        ]),
+      ]),
+      el("form", { onSubmit: (event) => { event.preventDefault(); submitEmailCode(); } }, [
+        el("label", { class: "account-label", for: "account-code" }, "Code, if the email shows one"),
+        el("input", {
+          id: "account-code",
+          class: "account-field",
+          type: "text",
+          inputmode: "numeric",
+          autocomplete: "one-time-code",
+          value: account.code,
+          onInput: (event) => { account.code = event.target.value; },
+        }),
+        el("div", { class: "stack" }, [
+          el("button", { type: "submit", class: "secondary", "data-verify-code": "true", disabled: account.busy ? "true" : null }, "Use this code"),
+        ]),
       ]),
     ]));
-    body.push(el("p", { class: "account-note" }, "Open the link in this browser, or type the 6-digit code here. On the iPad Home Screen app, type the code, because Mail opens links in Safari."));
   } else {
     body.push(el("p", {}, view.email ? `Signed in as ${view.email}.` : "Signed in."));
     if (view.childName) body.push(el("p", { "data-using-child": "true" }, `This iPad is for ${view.childName}.`));
@@ -591,9 +611,25 @@ async function requestMagicLink() {
     account.linkSent = !error;
     account.message = error
       ? safeAuthMessage(error, "The email could not be sent. Try again in a minute.")
-      : "Check that inbox for the sign-in link.";
+      : "Check that inbox and open the link.";
   } catch {
     account.message = "The email could not be sent. Quizzes on this iPad still work.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+async function submitPastedLink() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  account.message = "";
+  paintAccount();
+  try {
+    const { error } = await verifyPastedLink(account.client, account.link);
+    account.message = error ? safeAuthMessage(error, "That link did not work. Open it in this browser, or request a new one.") : "";
+    if (!error) account.link = "";
+  } catch {
+    account.message = "That link could not be checked. Try again when this iPad is online.";
   }
   account.busy = false;
   paintAccount();
@@ -606,7 +642,7 @@ async function submitEmailCode() {
   paintAccount();
   try {
     const { error } = await verifyEmailCode(account.client, { email: account.email, token: account.code });
-    account.message = error ? safeAuthMessage(error, "That code did not work. Try the link or send a new one.") : "";
+    account.message = error ? safeAuthMessage(error, "That code did not work. Open the link instead, or request a new one.") : "";
     if (!error) account.code = "";
   } catch {
     account.message = "That code could not be checked. Try again when this iPad is online.";
