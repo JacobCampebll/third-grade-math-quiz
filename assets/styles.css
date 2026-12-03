@@ -984,7 +984,8 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
   transform-origin: center;
   animation: dino-blink 2.4s infinite;
 }
-.dino-sheet.is-done .dino-label { opacity: 0; }
+.dino-sheet.is-done .dino-label, .dino-label.is-filled { opacity: 0; }
+.role-pick { margin: 12px 0 16px; }
 .dino-roar {
   position: absolute;
   top: 6px;

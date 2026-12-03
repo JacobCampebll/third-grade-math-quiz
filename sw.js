@@ -1,4 +1,4 @@
-const CACHE_NAME = "g3-study-v16";
+const CACHE_NAME = "g3-study-v17";
 
 // A document is this worker's own directory (with or without a trailing
 // slash) or any HTML file. The directory is "/" at the site root and the
@@ -16,8 +16,8 @@ const SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./assets/styles.css?v=study16",
-  "./assets/quiz.js?v=study16",
+  "./assets/styles.css?v=study17",
+  "./assets/quiz.js?v=study17",
   "./assets/fun.js?v=study13",
   "./assets/lessons.js?v=study13",
   "./assets/account.js?v=study7",
@@ -35,12 +35,17 @@ const SHELL = [
   "./assets/grade.js",
   "./assets/written-check.js",
   "./assets/gym-math.js?v=study13",
-  "./assets/gym.js?v=study16",
+  "./assets/gym.js?v=study17",
+  "./assets/gym.js",
   "./assets/dino-color.js?v=study16",
-  "./assets/dino-play.js?v=study16",
+  "./assets/dino-play.js?v=study17",
+  "./assets/color-packs.js?v=study17",
+  "./assets/color-scenes.js",
+  "./assets/color-draw.js",
+  "./assets/device-role.js?v=study17",
   "./assets/words.js?v=study13",
   "./assets/kingdom.js?v=study13",
-  "./assets/badges.js?v=study16",
+  "./assets/badges.js?v=study17",
   "./assets/reading-gym.js?v=study13",
   "./assets/sprint.js?v=study13",
   "./assets/passages.js?v=study13",

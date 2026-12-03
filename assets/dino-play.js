@@ -11,7 +11,6 @@ import {
   loadTapToFill,
   missCount,
   needsHelp,
-  rangeForProduct,
   reconcileDone,
   recordFill,
   recordMiss,
@@ -69,8 +68,33 @@ export function writeDinoTapFill(on) {
   saveTapToFill(localStorage, on);
 }
 
-function rangeById(id) {
-  return RANGES.find((range) => range.id === id) || null;
+function rangesOf(picture) {
+  return picture?.ranges || RANGES;
+}
+
+function rangeById(picture, id) {
+  return rangesOf(picture).find((range) => range.id === id) || rangesOf(picture)[0];
+}
+
+function line(picture, key, fallback) {
+  const value = picture?.[key];
+  return typeof value === "string" && value ? value : fallback;
+}
+
+function dinoBook() {
+  return {
+    load: () => loadDino(localStorage),
+    save: (progress) => saveDino(localStorage, progress),
+    fill: recordFill,
+    miss: recordMiss,
+    complete: isPictureComplete,
+    misses: missCount,
+    reconcile: reconcileDone,
+  };
+}
+
+function awakeLine(picture) {
+  return line(picture, "awake", `${picture.name} is awake!`);
 }
 
 function localPoint(svg, event) {
@@ -114,19 +138,19 @@ function paintNote(root) {
 
 function fillRegion(ctx, region) {
   if (ctx.filled.has(region.id)) return;
-  const progress = recordFill(loadDino(localStorage), ctx.picture, region.id);
-  saveDino(localStorage, progress);
+  const progress = ctx.book.fill(ctx.book.load(), ctx.picture, region.id);
+  ctx.book.save(progress);
   popId = region.id;
   selectedId = region.id;
-  const done = isPictureComplete(progress, ctx.picture);
+  const done = ctx.book.complete(progress, ctx.picture);
   if (done && !ctx.hooks.doneIds.includes(ctx.picture.id)) {
     burstId = ctx.picture.id;
-    note = `${ctx.picture.name} is awake!`;
+    note = awakeLine(ctx.picture);
     noteKind = "good";
     playCue("party", localStorage);
     ctx.hooks.onDone(ctx.picture.id);
   } else {
-    note = done ? `${ctx.picture.name} is awake!` : "Nice brush!";
+    note = done ? awakeLine(ctx.picture) : line(ctx.picture, "nice", "Nice brush!");
     noteKind = "good";
     playCue("right", localStorage);
   }
@@ -134,7 +158,7 @@ function fillRegion(ctx, region) {
 }
 
 function missRegion(ctx, region) {
-  saveDino(localStorage, recordMiss(loadDino(localStorage), ctx.picture, region.id));
+  ctx.book.save(ctx.book.miss(ctx.book.load(), ctx.picture, region.id));
   wiggleId = region.id;
   selectedId = region.id;
   note = "Try that product again";
@@ -199,7 +223,7 @@ function moveStroke(ctx, point) {
 }
 
 function startStroke(ctx, region, path, event) {
-  const range = rangeForProduct(region.product);
+  const range = rangeById(ctx.picture, region.rangeId);
   const point = localPoint(ctx.svg, event);
   if (!point) return;
   ctx.clipPath.setAttribute("d", region.d);
@@ -217,7 +241,7 @@ function startStroke(ctx, region, path, event) {
   } catch {
     // The brush still follows moves on the picture.
   }
-  note = "Brush over the brick.";
+  note = line(ctx.picture, "brush", "Brush over the brick.");
   noteKind = "";
   paintNote(ctx.root);
 }
@@ -316,9 +340,9 @@ function brickDecor(parent, rect) {
   }));
 }
 
-function helpBlock(region) {
+function helpBlock(picture, region) {
   const dots = groupDots(region.a, region.b);
-  const range = rangeForProduct(region.product);
+  const range = rangeById(picture, region.rangeId);
   const rows = [];
   const dot = dots.each > 10 ? 8 : 11;
   for (let group = 0; group < dots.groups; group += 1) {
@@ -342,9 +366,23 @@ function starBurst() {
   )));
 }
 
+function drawDecor(parent, item) {
+  const common = { "pointer-events": "none" };
+  if (item.kind === "circle") {
+    parent.append(svgEl("circle", { ...common, cx: item.cx, cy: item.cy, r: item.r, fill: item.fill || "none", stroke: item.stroke || "none", "stroke-width": item.sw || 0 }));
+  } else if (item.kind === "ellipse") {
+    parent.append(svgEl("ellipse", { ...common, cx: item.cx, cy: item.cy, rx: item.rx, ry: item.ry, fill: item.fill || "none", stroke: item.stroke || "none", "stroke-width": item.sw || 0 }));
+  } else if (item.kind === "rect") {
+    parent.append(svgEl("rect", { ...common, x: item.x, y: item.y, width: item.width, height: item.height, rx: 4, fill: item.fill || "none", stroke: item.stroke || "none", "stroke-width": item.sw || 0 }));
+  } else if (item.d) {
+    parent.append(svgEl("path", { ...common, d: item.d, fill: item.fill || "none", stroke: item.stroke || "#1d2433", "stroke-width": item.sw || 3, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+  }
+}
+
 export function renderDinoStage(hooks) {
   stroke = null;
-  const picture = PICTURES.find((item) => item.id === hooks.pictureId);
+  const picture = hooks.picture || PICTURES.find((item) => item.id === hooks.pictureId);
+  const book = hooks.book || dinoBook();
   if (!picture) return el("section", { class: "card", "data-screen": "dinoplay" }, [el("p", {}, "Pick a picture.")]);
   if (openId !== picture.id) {
     openId = picture.id;
@@ -352,13 +390,13 @@ export function renderDinoStage(hooks) {
     note = "";
     noteKind = "";
   }
-  let progress = loadDino(localStorage);
-  const healed = reconcileDone(progress, hooks.doneIds);
+  let progress = book.load();
+  const healed = book.reconcile(progress, hooks.doneIds);
   if (healed.changed) {
     progress = healed.progress;
-    saveDino(localStorage, progress);
+    book.save(progress);
   }
-  const done = hooks.doneIds.includes(picture.id) || isPictureComplete(progress, picture);
+  const done = hooks.doneIds.includes(picture.id) || book.complete(progress, picture);
   const filled = new Set(done ? picture.regions.map((region) => region.id) : (progress.pictures[picture.id]?.filled || []));
   const bursting = burstId === picture.id;
   if (bursting) burstId = "";
@@ -369,10 +407,10 @@ export function renderDinoStage(hooks) {
   const selected = picture.regions.find((region) => region.id === selectedId) || null;
   if (!note) {
     if (done) {
-      note = `${picture.name} is awake!`;
+      note = awakeLine(picture);
       noteKind = "good";
     } else {
-      note = "Tap a brick, then pick its crayon.";
+      note = line(picture, "idle", "Tap a brick, then pick its crayon.");
       noteKind = "";
     }
   }
@@ -382,7 +420,7 @@ export function renderDinoStage(hooks) {
   const labels = svgEl("g", { class: "dino-labels", "pointer-events": "none" });
   for (const region of picture.regions) {
     const colored = filled.has(region.id);
-    const range = rangeForProduct(region.product);
+    const range = rangeById(picture, region.rangeId);
     const path = svgEl("path", {
       class: `dino-region${colored ? " is-colored" : ""}${region.id === selectedId ? " is-picked" : ""}${region.id === wiggle ? " is-wiggle" : ""}${region.id === pop ? " is-pop" : ""}`,
       d: region.d,
@@ -398,16 +436,32 @@ export function renderDinoStage(hooks) {
     });
     const group = svgEl("g", { class: region.character ? "dino-brick is-character" : "dino-brick" });
     group.append(path);
+    if (region.stud) {
+      group.append(svgEl("ellipse", {
+        cx: region.stud.cx,
+        cy: region.stud.cy,
+        rx: region.stud.rx,
+        ry: region.stud.ry,
+        fill: "#fff",
+        "fill-opacity": 0.55,
+        stroke: "#1d2433",
+        "stroke-opacity": 0.25,
+        "stroke-width": 1,
+        "pointer-events": "none",
+      }));
+    }
     if (region.shape === "brick") {
       for (const rect of region.rects) {
-        const faced = picture.faces.some((face) => face.row === rect.row && face.col === rect.col);
+        const faced = (picture.faces || []).some((face) => face.row === rect.row && face.col === rect.col);
         if (!faced) brickDecor(group, rect);
       }
     }
     (region.character ? actors : sky).append(group);
-    const pillW = Math.min(region.rects[0].w - 6, Math.max(28, region.label.text.length * 7.2));
+    const hostW = region.rects?.[0]?.w ?? 84;
+    const pillW = Math.min(hostW - (region.rects ? 6 : 0), Math.max(28, region.label.text.length * 7.2));
+    const fade = colored && range.fade ? " is-filled" : "";
     labels.append(svgEl("rect", {
-      class: "dino-label",
+      class: `dino-label${fade}`,
       x: region.label.x - pillW / 2,
       y: region.label.y - 8,
       width: pillW,
@@ -417,7 +471,7 @@ export function renderDinoStage(hooks) {
       "fill-opacity": 0.92,
     }));
     const text = svgEl("text", {
-      class: "dino-label",
+      class: `dino-label${fade}`,
       x: region.label.x,
       y: region.label.y,
       "text-anchor": "middle",
@@ -431,7 +485,8 @@ export function renderDinoStage(hooks) {
     labels.append(text);
   }
   const faces = svgEl("g", { class: "dino-faces", "pointer-events": "none" });
-  for (const face of picture.faces) {
+  for (const item of picture.decor || []) drawDecor(faces, item);
+  for (const face of picture.faces || []) {
     const rect = picture.regions.flatMap((region) => region.rects).find((item) => item.row === face.row && item.col === face.col);
     if (rect) addFace(faces, rect, face.side);
   }
@@ -452,10 +507,10 @@ export function renderDinoStage(hooks) {
   svg.append(defs, sky, actors, brushLayer, labels);
 
   const fraction = picture.regions.length ? filled.size / picture.regions.length : 0;
-  const help = selected && !filled.has(selected.id) && needsHelp(missCount(progress, picture, selected.id))
-    ? helpBlock(selected)
+  const help = selected && !filled.has(selected.id) && needsHelp(book.misses(progress, picture, selected.id))
+    ? helpBlock(picture, selected)
     : "";
-  const factText = selected ? `${selected.a} × ${selected.b}` : "Tap a brick";
+  const factText = selected ? `${selected.a} × ${selected.b}` : line(picture, "tap", "Tap a brick");
   const root = el("section", { class: "card", "data-screen": "dinoplay", "data-dino-picture": picture.id, "data-dino-done": done ? "true" : "false" }, [
     el("div", { class: "top" }, [
       el("p", { class: "count" }, picture.level),
@@ -468,7 +523,7 @@ export function renderDinoStage(hooks) {
       "aria-valuemin": "0",
       "aria-valuemax": String(picture.regions.length),
       "aria-valuenow": String(filled.size),
-      "aria-label": "Bricks colored",
+      "aria-label": line(picture, "meter", "Bricks colored"),
     }, [el("span", { style: `width:${Math.round(fraction * 100)}%` })]),
     el("p", { class: "dino-fact", "data-dino-fact": "true" }, [
       factText,
@@ -476,11 +531,11 @@ export function renderDinoStage(hooks) {
     ]),
     el("div", { class: "dino-frame" }, [
       svg,
-      done ? el("p", { class: "dino-roar" }, "RAWR!") : "",
+      done ? el("p", { class: "dino-roar" }, line(picture, "roar", "RAWR!")) : "",
     ]),
     el("p", { class: noteKind === "bad" ? "dino-note is-bad" : "dino-note", "data-dino-note": "true", "aria-live": "polite" }, note),
     help,
-    el("div", { class: "dino-crayons", role: "group", "aria-label": "Crayons" }, RANGES.map((range) => el("button", {
+    el("div", { class: "dino-crayons", role: "group", "aria-label": "Crayons" }, rangesOf(picture).map((range) => el("button", {
       type: "button",
       class: chosen === range.id ? "dino-crayon is-chosen" : "dino-crayon",
       style: `background:${range.color};color:${range.ink}`,
@@ -496,7 +551,7 @@ export function renderDinoStage(hooks) {
     ]),
   ]);
 
-  const ctx = { hooks, picture, svg, root, brushLayer, clipPath: clipShape, filled, done };
+  const ctx = { hooks, picture, book, svg, root, brushLayer, clipPath: clipShape, filled, done };
   svg.addEventListener("pointerdown", (event) => onPointerDown(event, ctx), { passive: false });
   svg.addEventListener("pointermove", (event) => onPointerMove(event, ctx), { passive: false });
   svg.addEventListener("pointerup", (event) => onPointerUp(event, ctx));
@@ -506,7 +561,7 @@ export function renderDinoStage(hooks) {
     chosen = rangeId;
     const region = picture.regions.find((item) => item.id === selectedId);
     if (!region || filled.has(region.id) || done) {
-      note = region && filled.has(region.id) ? "Already colored." : "Tap a brick, then brush it.";
+      note = region && filled.has(region.id) ? "Already colored." : line(picture, "pick", "Tap a brick, then brush it.");
       noteKind = "";
       hooks.refresh();
       return;
@@ -519,7 +574,7 @@ export function renderDinoStage(hooks) {
       fillRegion(ctx, region);
       return;
     }
-    note = "Brush over the brick.";
+    note = line(picture, "brush", "Brush over the brick.");
     noteKind = "";
     hooks.refresh();
   }

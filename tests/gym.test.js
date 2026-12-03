@@ -432,7 +432,7 @@ test("every versioned import in the app is in the offline shell", () => {
   const imports = [...quiz.matchAll(/from "\.\/([^"]+)"/g)].map((match) => match[1]);
   assert.ok(imports.length >= 14);
   for (const file of imports) assert.ok(worker.includes(`"./assets/${file}"`), file);
-  for (const file of ["gym-math.js?v=study13", "gym.js?v=study16", "words.js?v=study13", "passages.js?v=study13", "grade.js?v=study13"]) {
+  for (const file of ["gym-math.js?v=study13", "gym.js?v=study17", "words.js?v=study13", "passages.js?v=study13", "grade.js?v=study13"]) {
     assert.ok(imports.includes(file), file);
   }
   for (const name of ["parent-progress.js", "gym.js", "gym-math.js", "words.js", "passages.js"]) {

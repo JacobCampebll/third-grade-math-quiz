@@ -181,13 +181,13 @@ test("the activity is on the math menu and in the offline shell", () => {
   const data = readFileSync(new URL("../assets/dino-color.js", import.meta.url), "utf8");
   assert.equal((quiz.match(/"data-dino": "menu"/g) || []).length, 2);
   assert.match(quiz, /Dino Color-by-Number/);
-  assert.match(quiz, /Try that product again|dino-play\.js\?v=study16/);
+  assert.match(quiz, /Try that product again|dino-play\.js\?v=study17/);
   assert.match(play, /Try that product again/);
   assert.match(play, /data-tap-fill/);
-  assert.match(worker, /g3-study-v16/);
+  assert.match(worker, /g3-study-v17/);
   assert.ok(worker.includes('"./assets/dino-color.js?v=study16"'));
-  assert.ok(worker.includes('"./assets/dino-play.js?v=study16"'));
-  assert.match(html, /quiz\.js\?v=study16/);
+  assert.ok(worker.includes('"./assets/dino-play.js?v=study17"'));
+  assert.match(html, /quiz\.js\?v=study17/);
   const blob = [play, data].join("\n").replaceAll("http://www.w3.org/2000/svg", "");
   assert.doesNotMatch(blob, /https?:\/\//);
   assert.doesNotMatch(blob, /\bLEGO\b/);
