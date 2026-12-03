@@ -107,7 +107,7 @@ test("home-screen icons are committed PNGs at the sizes installers expect", () =
 });
 
 test("service worker treats the root and a subpath directory as the app document", () => {
-  assert.match(workerSource, /g3-study-v6/);
+  assert.match(workerSource, /g3-study-v7/);
   assert.match(workerSource, /"\.\/assets\/icon-192\.png"/);
   assert.match(workerSource, /"\.\/assets\/icon-512\.png"/);
   assert.match(workerSource, /"\.\/assets\/apple-touch-icon\.png"/);

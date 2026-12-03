@@ -1,6 +1,8 @@
 export const QUESTIONS = [
   {
     id: "vc1",
+    skill: "context_clues",
+    style: "context_sentence",
     kind: "choice",
     prompt: "What does the word remedy mean in this sentence? No one knew the remedy, but they kept trying to fix the leak.",
     choices: [
@@ -14,6 +16,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc2",
+    skill: "context_clues",
+    style: "context_sentence",
     kind: "choice",
     prompt: "What does the word drapes mean in this sentence? The drapes on the window were the same color as the wall.",
     choices: [
@@ -27,6 +31,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc3",
+    skill: "context_clues",
+    style: "context_sentence",
     kind: "choice",
     prompt: "What does the word salve mean in this sentence? This salve should help your skin feel better.",
     choices: [
@@ -40,6 +46,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc4",
+    skill: "affixes",
+    style: "word_parts",
     kind: "choice",
     prompt: "Which word means to make something short?",
     choices: [
@@ -53,6 +61,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc5",
+    skill: "affixes",
+    style: "word_parts",
     kind: "choice",
     prompt: "Which word means full of care?",
     choices: [
@@ -66,6 +76,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc6",
+    skill: "affixes",
+    style: "word_parts",
     kind: "choice",
     prompt: "In the word careless, the ending -less means",
     choices: [
@@ -79,6 +91,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc7",
+    skill: "affixes",
+    style: "word_parts",
     kind: "choice",
     prompt: "What does rebuild mean?",
     choices: [
@@ -92,6 +106,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc8",
+    skill: "stronger_words",
+    style: "stronger_word",
     kind: "choice",
     prompt: "Choose the strongest word. After the long hike, the hiker was completely ______.",
     choices: [
@@ -105,6 +121,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc9",
+    skill: "stronger_words",
+    style: "stronger_word",
     kind: "choice",
     prompt: "Choose the strongest word. The broken bridge was not just a problem. It was a ______.",
     choices: [
@@ -118,6 +136,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc10",
+    skill: "stronger_words",
+    style: "stronger_word",
     kind: "choice",
     prompt: "Choose the strongest word. The cold tent was not just uncomfortable. It was ______.",
     choices: [
@@ -131,6 +151,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc11",
+    skill: "context_clues",
+    style: "context_sentence",
     kind: "choice",
     prompt: "What does struggle mean in this sentence? The trail was steep, so the climb was a struggle.",
     choices: [
@@ -144,6 +166,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc12",
+    skill: "context_clues",
+    style: "context_sentence",
     kind: "choice",
     prompt: "What does patient mean in this sentence? Please be patient while the paint dries.",
     choices: [
@@ -157,6 +181,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc13",
+    skill: "context_clues",
+    style: "context_sentence",
     kind: "choice",
     prompt: "What does gust mean in this sentence? The sudden gust made the papers scatter.",
     choices: [
@@ -170,6 +196,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc14",
+    skill: "context_clues",
+    style: "context_sentence",
     kind: "choice",
     prompt: "What does scarce mean in this sentence? We had a scarce amount of water left.",
     choices: [
@@ -183,6 +211,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc15",
+    skill: "affixes",
+    style: "word_parts",
     kind: "choice",
     prompt: "In the word retie, the prefix re- means",
     choices: [
@@ -196,6 +226,8 @@ export const QUESTIONS = [
   },
   {
     id: "vc16",
+    skill: "stronger_words",
+    style: "stronger_word",
     kind: "choice",
     prompt: "Choose the word that best completes the sentence. The empty library felt completely ______.",
     choices: [
@@ -209,18 +241,24 @@ export const QUESTIONS = [
   },
   {
     id: "vcw1",
+    skill: "context_clues",
+    style: "written_explain",
     kind: "written",
     prompt: "Write a sentence that uses a word meaning a way to fix a problem.",
     example: "A remedy for the leak was to tighten the pipe.",
   },
   {
     id: "vcw2",
+    skill: "affixes",
+    style: "written_explain",
     kind: "written",
     prompt: "Write a sentence that tells what the ending -less does to a word.",
     example: "The ending -less means without, so careless means without care.",
   },
   {
     id: "vcw3",
+    skill: "stronger_words",
+    style: "written_explain",
     kind: "written",
     prompt: "Write a sentence that uses a very strong word for being extremely tired.",
     example: "After the hike, I was exhausted.",

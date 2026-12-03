@@ -1,6 +1,8 @@
 export const QUESTIONS = [
   {
     id: "r3q1",
+    skill: "missing_factor",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "6 × ____ = 42. What number goes in the blank?",
     answer: "7",
@@ -8,6 +10,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q2",
+    skill: "missing_factor",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "____ × 4 = 36. What number goes in the blank?",
     answer: "9",
@@ -15,6 +19,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q3",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "7 × 5 = ____. What number goes in the blank?",
     answer: "35",
@@ -22,6 +28,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q4",
+    skill: "addition_missing_number",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "9 + ____ = 17. What number goes in the blank?",
     answer: "8",
@@ -29,6 +37,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q5",
+    skill: "subtraction_missing_number",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "15 − ____ = 6. What number goes in the blank?",
     answer: "9",
@@ -36,6 +46,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q6",
+    skill: "subtraction_missing_number",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "____ − 8 = 7. What number goes in the blank?",
     answer: "15",
@@ -43,6 +55,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q7",
+    skill: "missing_factor",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "4 × ____ = 36. What number goes in the blank?",
     answer: "9",
@@ -50,6 +64,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q8",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "6 × 7 = ____. What number goes in the blank?",
     answer: "42",
@@ -57,6 +73,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q9",
+    skill: "missing_factor",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "____ × 5 = 40. What number goes in the blank?",
     answer: "8",
@@ -64,6 +82,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q10",
+    skill: "subtraction_missing_number",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "14 − ____ = 5. What number goes in the blank?",
     answer: "9",
@@ -71,6 +91,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q11",
+    skill: "addition_missing_number",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "____ + 7 = 16. What number goes in the blank?",
     answer: "9",
@@ -78,6 +100,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q12",
+    skill: "addition_missing_number",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "5 + ____ = 11. What number goes in the blank?",
     answer: "6",
@@ -85,6 +109,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q13",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "9 × 2 = ____. What number goes in the blank?",
     answer: "18",
@@ -92,6 +118,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q14",
+    skill: "missing_factor",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "8 × ____ = 56. What number goes in the blank?",
     answer: "7",
@@ -99,6 +127,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q15",
+    skill: "missing_factor",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "____ × 6 = 18. What number goes in the blank?",
     answer: "3",
@@ -106,6 +136,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q16",
+    skill: "equivalent_sums",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? 7 + 8 = 9 + 6",
     answer: "true",
@@ -113,6 +145,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q17",
+    skill: "equivalent_differences",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? 12 − 4 = 13 − 6",
     answer: "false",
@@ -120,6 +154,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q18",
+    skill: "equivalent_products",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? 6 × 5 = 8 × 4",
     answer: "false",
@@ -127,6 +163,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q19",
+    skill: "equal_groups",
+    style: "word_problem",
     kind: "numeric",
     prompt: "A trumpet player practices 8 minutes a day on Monday, Tuesday, Wednesday, and Thursday. How many minutes is that altogether?",
     answer: "32",
@@ -134,6 +172,8 @@ export const QUESTIONS = [
   },
   {
     id: "r3q20",
+    skill: "unit_price",
+    style: "word_problem",
     kind: "numeric",
     prompt: "Eight jars of paint cost $24 altogether. Each jar costs the same amount. How many dollars does 1 jar cost?",
     answer: "3",
@@ -141,18 +181,24 @@ export const QUESTIONS = [
   },
   {
     id: "r3w1",
+    skill: "equivalent_sums",
+    style: "written_explain",
     kind: "written",
     prompt: "Look at 7 + 8 = 9 + 6. Write a sentence that says whether it is true and how you know.",
     example: "It is true because 7 + 8 = 15 and 9 + 6 = 15.",
   },
   {
     id: "r3w2",
+    skill: "equivalent_differences",
+    style: "written_explain",
     kind: "written",
     prompt: "Look at 12 − 4 = 13 − 6. Write a sentence that says whether it is true and how you know.",
     example: "It is not true because 12 − 4 = 8 and 13 − 6 = 7.",
   },
   {
     id: "r3w3",
+    skill: "equivalent_products",
+    style: "written_explain",
     kind: "written",
     prompt: "Someone says 6 × 5 = 8 × 4 because the two sides are close. Write a sentence that says whether that is right and why.",
     example: "That is not right. 6 × 5 = 30 and 8 × 4 = 32, so the products are not equal.",
