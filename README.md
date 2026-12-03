@@ -27,6 +27,6 @@ Then open `http://127.0.0.1:8765/`.
 
 ## GitHub Pages
 
-The site is plain files in this repository (`index.html`, `manifest.json`, `sw.js`, and `assets/`). Paths are relative, so it works at `/third-grade-math-quiz/`.
+The site is plain files in this repository (`index.html`, `manifest.json`, `sw.js`, and `assets/`, including the home-screen icons). Manifest and service-worker links are relative to the folder that contains those files, so the same copy works at the site root and under `/third-grade-math-quiz/`.
 
-Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v5`) so a new deploy can replace an old offline copy.
+Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v6`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
