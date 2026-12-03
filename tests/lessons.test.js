@@ -31,6 +31,13 @@ import {
 
 const BANKS = [ROUND1, ROUND2, ROUND3, ROUND4, READING, VOCAB];
 const BANK_IDS = new Set(BANKS.flatMap((questions) => questions.map((question) => question.id)));
+const STRUCTURE_LABELS = {
+  order: "It tells steps in order.",
+  compare: "It compares two things.",
+  problem: "It tells a problem and how it was solved.",
+  cause: "It tells a cause and what happened because of it.",
+};
+
 const SINGLES = [
   "fraction_of_a_whole",
   "order_of_operations",
@@ -225,6 +232,18 @@ function expectedText(question) {
       });
       return ranked.sort((left, right) => RANK[right] - RANK[left])[0];
     }
+    case "inference":
+      assert.equal(question.passage.includes(facts.clue), true, facts.clue);
+      return facts.answer;
+    case "theme":
+      assert.ok(facts.lesson.length > 10);
+      return facts.lesson;
+    case "figurative_language":
+      assert.equal(question.prompt.includes(facts.phrase), true, facts.phrase);
+      return facts.meaning;
+    case "text_structure":
+      assert.equal(question.passage.includes(facts.signal), true, facts.signal);
+      return STRUCTURE_LABELS[facts.kind];
     default:
       throw new Error(`no checker for ${question.skill}`);
   }

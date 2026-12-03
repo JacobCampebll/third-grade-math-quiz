@@ -34,6 +34,10 @@ const TITLES = {
   context_clues: "Context clues",
   affixes: "Prefixes and suffixes",
   stronger_words: "Stronger words",
+  inference: "Reading between the lines",
+  theme: "The lesson of a story",
+  figurative_language: "Word pictures",
+  text_structure: "How a text is built",
 };
 
 const PLACE_NAME = {
@@ -169,6 +173,43 @@ const EVIDENCE_BANK = [
     lines: ["The window box has two cups.", "Dry seeds in the cup did not sprout.", "The watered cup has a tiny stem."],
     wrongs: ["Dry seeds grew into a tree overnight.", "The window box is full of snow.", "The watered cup has a tiny boat."],
   },
+];
+
+const INFER_BANK = [
+  { lines: ["Dad shook the water off his umbrella.", "He left his wet boots by the door."], ask: "What is the weather like outside?", answer: "It is raining.", wrongs: ["It is hot and sunny.", "It is dry and windy.", "It is foggy but dry."], clue: "wet boots" },
+  { lines: ["Maya yawned and rubbed her eyes.", "She pulled the blanket up to her chin."], ask: "How does Maya feel?", answer: "She is sleepy.", wrongs: ["She is hungry.", "She is angry.", "She is excited."], clue: "yawned" },
+  { lines: ["Leo's tail wagged so fast it thumped the floor.", "He ran to the door with his leash in his mouth."], ask: "What does Leo want?", answer: "He wants to go for a walk.", wrongs: ["He wants to take a nap.", "He wants a bath.", "He wants to hide."], clue: "leash" },
+  { lines: ["Ana put candles on the cake.", "She hung balloons and wrapped a gift."], ask: "What is Ana getting ready for?", answer: "A birthday party.", wrongs: ["A soccer game.", "A spelling test.", "A camping trip."], clue: "candles" },
+];
+
+const THEME_BANK = [
+  { lines: ["Tia fell off her bike five times.", "She got back on each time.", "By Sunday she rode all the way down the street."], lesson: "Keep trying and you will get better." },
+  { lines: ["Ben told his mom that he broke the vase.", "She was sad about the vase, but she thanked him for telling the truth."], lesson: "It is best to be honest." },
+  { lines: ["Nobody could lift the log alone.", "Four friends lifted it together and cleared the trail."], lesson: "Working together gets big jobs done." },
+  { lines: ["Rosa shared her lunch with the new kid.", "The next day, he saved her a seat on the bus."], lesson: "Kindness comes back to you." },
+];
+
+const FIGURE_BANK = [
+  { sentence: "The baby's cheeks were as red as apples.", phrase: "as red as apples", meaning: "very red" },
+  { sentence: "Sam ran like the wind to catch the bus.", phrase: "like the wind", meaning: "very fast" },
+  { sentence: "It was raining cats and dogs all morning.", phrase: "raining cats and dogs", meaning: "raining very hard" },
+  { sentence: "After the hike, my legs felt like noodles.", phrase: "like noodles", meaning: "weak and wobbly" },
+  { sentence: "The classroom was a zoo before the bell rang.", phrase: "a zoo", meaning: "loud and wild" },
+];
+
+const STRUCTURES = {
+  order: "It tells steps in order.",
+  compare: "It compares two things.",
+  problem: "It tells a problem and how it was solved.",
+  cause: "It tells a cause and what happened because of it.",
+};
+
+const STRUCTURE_BANK = [
+  { kind: "order", signal: "First", lines: ["First, fill the pot with soil.", "Next, push a seed into the soil.", "Last, water it."] },
+  { kind: "order", signal: "Then", lines: ["First, crack two eggs.", "Then, stir them.", "Finally, cook them in a pan."] },
+  { kind: "compare", signal: "Both", lines: ["Frogs have smooth, wet skin.", "Toads have dry, bumpy skin.", "Both lay their eggs in water."] },
+  { kind: "problem", signal: "So", lines: ["The playground was covered in litter.", "So the third graders set out bins and made signs.", "Now the playground stays clean."] },
+  { kind: "cause", signal: "Because", lines: ["It did not rain for six weeks.", "Because of that, the pond dried up."] },
 ];
 
 function makeRng(random) {
@@ -785,6 +826,64 @@ const GENERATORS = {
   },
   vocab_in_context(rng) {
     return wordQuestion(rng, "vocab_in_context", "context_sentence", PASSAGE_WORDS);
+  },
+  inference(rng) {
+    const item = rng.pick(INFER_BANK);
+    return asChoice(rng, {
+      skill: "inference",
+      style: "passage_question",
+      prompt: item.ask,
+      correct: item.answer,
+      wrongs: item.wrongs,
+      explanation: `The passage does not say it, but the clue "${item.clue}" tells you. ${item.answer}`,
+      facts: { clue: item.clue, answer: item.answer },
+      passage: item.lines.join(" "),
+      visual: { type: "story", title: "Read", lines: item.lines, mark: item.clue, alt: item.lines.join(" ") },
+    });
+  },
+  theme(rng) {
+    const item = rng.pick(THEME_BANK);
+    return asChoice(rng, {
+      skill: "theme",
+      style: "passage_question",
+      prompt: "What lesson does this story teach?",
+      correct: item.lesson,
+      wrongs: THEME_BANK.map((other) => other.lesson).filter((lesson) => lesson !== item.lesson),
+      explanation: `Look at what happened at the end. The lesson is: ${item.lesson}`,
+      facts: { lesson: item.lesson },
+      passage: item.lines.join(" "),
+      visual: { type: "story", title: "Read", lines: item.lines, alt: item.lines.join(" ") },
+    });
+  },
+  figurative_language(rng) {
+    const item = rng.pick(FIGURE_BANK);
+    const others = FIGURE_BANK.map((other) => other.meaning).filter((meaning) => meaning !== item.meaning);
+    const start = Math.floor(rng.next() * others.length);
+    return asChoice(rng, {
+      skill: "figurative_language",
+      style: "context_sentence",
+      prompt: `What does "${item.phrase}" mean in this sentence? ${item.sentence}`,
+      correct: item.meaning,
+      wrongs: [0, 1, 2].map((step) => others[(start + step) % others.length]),
+      explanation: `The words paint a picture. "${item.phrase}" means ${item.meaning}.`,
+      facts: { phrase: item.phrase, meaning: item.meaning },
+      visual: { type: "story", title: "Read the sentence", lines: [item.sentence], mark: item.phrase, alt: item.sentence },
+    });
+  },
+  text_structure(rng) {
+    const item = rng.pick(STRUCTURE_BANK);
+    const correct = STRUCTURES[item.kind];
+    return asChoice(rng, {
+      skill: "text_structure",
+      style: "passage_question",
+      prompt: "How is this text built?",
+      correct,
+      wrongs: Object.values(STRUCTURES).filter((label) => label !== correct),
+      explanation: `The word "${item.signal}" is a clue. ${correct}`,
+      facts: { kind: item.kind, signal: item.signal },
+      passage: item.lines.join(" "),
+      visual: { type: "story", title: "Read", lines: item.lines, mark: item.signal, alt: item.lines.join(" ") },
+    });
   },
   context_clues(rng) {
     return wordQuestion(rng, "context_clues", "context_sentence", CLUE_WORDS);
@@ -1505,6 +1604,112 @@ const LESSONS = [
       facts: { words: ["tired", "sleepy", "exhausted"] },
       visual: { type: "ladder", words: ["tired", "sleepy", "exhausted"], alt: "Tired, sleepy, and exhausted" },
       hints: ["All of these are about being tired except okay.", "Sleepy is stronger than tired here, but not the top.", "Exhausted is the strongest."],
+    }),
+  },
+  {
+    skill: "inference",
+    title: TITLES.inference,
+    example: {
+      headline: "Sometimes the author gives clues and you work out the rest.",
+      steps: ["Look for clues in the words.", "Add what you already know.", "Put them together to work out what the author did not say."],
+      visual: {
+        type: "story",
+        title: "After school",
+        lines: ["Kai dropped his backpack and ran to the kitchen.", "His stomach growled as he opened the fridge."],
+        mark: "stomach growled",
+        alt: "A short passage with clues that Kai is hungry",
+      },
+    },
+    guided: choiceGuide({
+      skill: "inference",
+      style: "passage_question",
+      prompt: "What season is it?",
+      correct: "It is winter.",
+      labels: ["It is winter.", "It is summer.", "It is the first day of school.", "It is spring."],
+      explanation: "A scarf, mittens, and breath you can see are clues that it is cold. It is winter.",
+      facts: { clue: "mittens", answer: "It is winter." },
+      passage: "Jo zipped her coat and pulled on her mittens. She wrapped a scarf around her neck. She could see her breath in the air.",
+      visual: { type: "story", title: "Going out", lines: ["Jo zipped her coat and pulled on her mittens.", "She wrapped a scarf around her neck.", "She could see her breath in the air."], mark: "mittens", alt: "A short passage with clues that it is winter" },
+      hints: ["The passage never names the season. Look for clues.", "When do you wear mittens and a scarf?", "You see your breath when it is very cold. It is winter."],
+    }),
+  },
+  {
+    skill: "theme",
+    title: TITLES.theme,
+    example: {
+      headline: "The theme is the lesson the story teaches.",
+      steps: ["Ask what the character wanted.", "Look at what the character did and how it turned out.", "The lesson is what the character, and you, can learn from that."],
+      visual: {
+        type: "story",
+        title: "The slow turtle",
+        lines: ["The turtle walked slowly but never stopped.", "The rabbit ran fast, then took a nap.", "The turtle crossed the line first."],
+        alt: "A short story where a steady turtle beats a fast rabbit",
+      },
+    },
+    guided: choiceGuide({
+      skill: "theme",
+      style: "passage_question",
+      prompt: "What lesson does this story teach?",
+      correct: "Practice helps you do hard things.",
+      labels: ["Practice helps you do hard things.", "Pianos are very heavy.", "Shows are always scary.", "It is fine to give up."],
+      explanation: "Omar practiced every day and then played well. The lesson is that practice helps you do hard things.",
+      facts: { lesson: "Practice helps you do hard things." },
+      passage: "Omar was nervous about the piano show. He practiced his song every day for a month. On the big night, he played every note.",
+      visual: { type: "story", title: "The piano show", lines: ["Omar was nervous about the piano show.", "He practiced his song every day for a month.", "On the big night, he played every note."], alt: "A short story about Omar practicing for a piano show" },
+      hints: ["A lesson is bigger than one fact from the story.", "What did Omar do every day?", "He practiced, and it worked. Practice helps you do hard things."],
+    }),
+  },
+  {
+    skill: "figurative_language",
+    title: TITLES.figurative_language,
+    example: {
+      headline: "Some words paint a picture and do not mean exactly what they say.",
+      steps: ["Find the words that compare one thing to another.", "Picture it. What is that thing like?", "Use the picture to say the plain meaning."],
+      visual: {
+        type: "story",
+        title: "Read the sentence",
+        lines: ["The lake was as smooth as glass."],
+        mark: "as smooth as glass",
+        alt: "A sentence that compares a lake to glass",
+      },
+    },
+    guided: choiceGuide({
+      skill: "figurative_language",
+      style: "context_sentence",
+      prompt: "What does \"as quiet as a mouse\" mean in this sentence? Lin was as quiet as a mouse in the library.",
+      correct: "very quiet",
+      labels: ["very quiet", "very small", "afraid of cats", "hungry for cheese"],
+      explanation: "A mouse hardly makes a sound. The words mean very quiet.",
+      facts: { phrase: "as quiet as a mouse", meaning: "very quiet" },
+      visual: { type: "story", title: "Read the sentence", lines: ["Lin was as quiet as a mouse in the library."], mark: "as quiet as a mouse", alt: "Lin was as quiet as a mouse in the library." },
+      hints: ["Lin is not really a mouse.", "How much noise does a mouse make?", "Almost none. Lin was very quiet."],
+    }),
+  },
+  {
+    skill: "text_structure",
+    title: TITLES.text_structure,
+    example: {
+      headline: "Authors build a text in a way that fits what they want to tell.",
+      steps: ["Words like first, next, and last show steps in order.", "Words like both and but show two things being compared.", "Words like because and so show a cause, or a problem and how it was solved."],
+      visual: {
+        type: "story",
+        title: "Making a sandwich",
+        lines: ["First, lay out two slices of bread.", "Next, add cheese.", "Last, press the slices together."],
+        mark: "First",
+        alt: "Three steps for making a sandwich, in order",
+      },
+    },
+    guided: choiceGuide({
+      skill: "text_structure",
+      style: "passage_question",
+      prompt: "How is this text built?",
+      correct: STRUCTURES.compare,
+      labels: [STRUCTURES.compare, STRUCTURES.order, STRUCTURES.problem, STRUCTURES.cause],
+      explanation: "The text tells how cats and dogs are different and how both are alike. It compares two things.",
+      facts: { kind: "compare", signal: "Both" },
+      passage: "Cats like to climb. Dogs like to dig. Both can be good pets.",
+      visual: { type: "story", title: "Pets", lines: ["Cats like to climb.", "Dogs like to dig.", "Both can be good pets."], mark: "Both", alt: "A short passage about cats and dogs" },
+      hints: ["How many kinds of animals is the text about?", "The word both is a clue.", "It tells how two things are alike and different. It compares two things."],
     }),
   },
 ];
