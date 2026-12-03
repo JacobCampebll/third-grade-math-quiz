@@ -80,7 +80,7 @@ test("every deck uses the classic index card", () => {
   assert.match(css, /rotateY\(180deg\)/);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /@keyframes flash-turn/);
-  assert.match(worker, /g3-study-v19/);
+  assert.match(worker, /g3-study-v20/);
   assert.match(worker, /flash-play\.js\?v=study19/);
   assert.doesNotMatch(css, /fonts\.google|cdn\.|unpkg/i);
 });

@@ -142,6 +142,21 @@ import {
   requeue,
 } from "./flashcards.js?v=study18";
 import { cueFor, renderFlashCard, renderFlashDecks } from "./flash-play.js?v=study19";
+import {
+  BIBLE_DECK,
+  bibleCardById,
+  bibleMasteredCount,
+  gradeBibleCard,
+  gradeBibleOrder,
+  loadBible,
+  rememberBible,
+  requeueBible,
+  saveBible,
+  saveBiblePick,
+  startBibleRun,
+  dealBibleRun,
+} from "./bible.js?v=study20";
+import { cueBible, renderBibleCard, renderBibleMenu } from "./bible-play.js?v=study20";
 import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study13";
 import { PASSAGE_SETS } from "./passages.js?v=study13";
 import {
@@ -219,6 +234,7 @@ let colorPackId = "";
 let colorId = "";
 let colorBadgeBefore = [];
 let flashRun = null;
+let bibleRun = null;
 let fxTimer = 0;
 let fxStamp = 0;
 const account = {
@@ -346,6 +362,19 @@ function renderHome() {
     rewardBar(),
     kingdomPanel(gymData.stars),
     badgeStrip(),
+    el("h2", {}, "Bible"),
+    el("p", { class: "section-note" }, "Friday, December 4, 2026"),
+    el("div", { class: "cards" }, [
+      tile({
+        attrs: { "data-bible": "menu" },
+        tone: "purple",
+        art: brickBuild("bush"),
+        kicker: "Tomorrow's test",
+        name: "Bible",
+        note: bibleMenuNote(),
+        onClick: () => { screen = "bible"; render(); },
+      }),
+    ]),
     tile({
       attrs: { "data-daily": dailyDone ? "done" : "ready" },
       tone: dailyDone ? "green" : "yellow",
@@ -1336,6 +1365,7 @@ const BUILDS = {
   dino: ["..ggg..", ".ggggg.", "ggggggg", ".g.r.g.", "g.....g"],
   ornament: ["..r.r..", ".rrrrr.", "rrrrrrr", ".rrrrr.", "..rrr.."],
   cards: ["yyyyyyy", "ywwwwwy", "ywwwwwy", "ywwwwwy", "yyyyyyy"],
+  bush: ["..oyyo..", ".oyyyyo.", "..gggg..", ".gggggg.", "gggggggg", "..nnnn.."],
 };
 
 function brickBuild(kind) {
@@ -1722,6 +1752,105 @@ function renderFlashPlayScreen() {
       render();
     },
     onBack: () => { flashRun = null; screen = "flash"; render(); },
+    onHome: goHome,
+  });
+}
+
+function bibleMenuNote() {
+  const mastered = bibleMasteredCount(loadBible(localStorage));
+  if (!mastered) return "30 cards";
+  return `${mastered} of 30 mastered`;
+}
+
+function renderBibleScreen() {
+  const saved = loadBible(localStorage);
+  return renderBibleMenu({
+    deck: BIBLE_DECK,
+    saved,
+    pick: saved.pick,
+    onOpen: () => {
+      bibleRun = startBibleRun(BIBLE_DECK, loadBible(localStorage).pick);
+      screen = "bibleplay";
+      render();
+    },
+    onTogglePick: () => {
+      saveBible(localStorage, saveBiblePick(loadBible(localStorage), !loadBible(localStorage).pick));
+      render();
+    },
+    onHome: goHome,
+  });
+}
+
+function finishBibleAnswer(raw) {
+  if (!bibleRun || bibleRun.phase === "answer") return;
+  const deck = BIBLE_DECK;
+  const card = bibleCardById(deck, bibleRun.current);
+  if (!card) return;
+  const result = bibleRun.mode === "order" ? gradeBibleOrder(card, bibleRun.built) : gradeBibleCard(card, raw);
+  if (result.kind === "empty") return;
+  const wasNew = !(loadBible(localStorage).decks[deck.id]?.mastered || []).includes(card.id);
+  if (result.ok) {
+    if (!bibleRun.missed.includes(card.id)) bibleRun.firstTry += 1;
+    if (!bibleRun.cleared.includes(card.id)) bibleRun.cleared.push(card.id);
+    bibleRun.queue = bibleRun.queue.filter((id) => id !== card.id);
+    const remembered = rememberBible(loadBible(localStorage), deck.id, card.id, bibleRun.queue.length ? 0 : bibleRun.firstTry);
+    saveBible(localStorage, remembered.progress);
+    if (wasNew && remembered.star) awardFlashStar();
+    bibleRun.done = bibleRun.queue.length === 0;
+    if (bibleRun.done) {
+      const saved = rememberBible(loadBible(localStorage), deck.id, card.id, bibleRun.firstTry);
+      saveBible(localStorage, saved.progress);
+    }
+  } else {
+    if (!bibleRun.missed.includes(card.id)) bibleRun.missed.push(card.id);
+    bibleRun.queue = requeueBible(bibleRun.queue, card.id);
+  }
+  bibleRun.picked = bibleRun.mode === "order" ? bibleRun.built.join(" ") : raw;
+  bibleRun.flipSeen = false;
+  bibleRun.fresh = false;
+  bibleRun.result = result;
+  bibleRun.phase = "answer";
+  cueBible(result, bibleRun.done);
+  render();
+}
+
+function renderBiblePlayScreen() {
+  if (!bibleRun) return renderBibleScreen();
+  const deck = BIBLE_DECK;
+  const card = bibleCardById(deck, bibleRun.current);
+  const saved = loadBible(localStorage);
+  return renderBibleCard({
+    deck,
+    card,
+    run: bibleRun,
+    pick: saved.pick,
+    onTogglePick: () => {
+      const next = saveBiblePick(loadBible(localStorage), !saved.pick);
+      saveBible(localStorage, next);
+      if (bibleRun?.phase === "ask" && card) dealBibleRun(bibleRun, card, next.pick);
+      render();
+    },
+    onSubmit: () => finishBibleAnswer(bibleRun.draft),
+    onChoice: (choice) => finishBibleAnswer(choice),
+    onBool: (value) => finishBibleAnswer(value),
+    onOrderChange: () => render(),
+    onOrderSubmit: () => finishBibleAnswer(""),
+    onNext: () => {
+      if (!bibleRun || bibleRun.done) {
+        bibleRun = null;
+        screen = "bible";
+        render();
+        return;
+      }
+      bibleRun.current = bibleRun.queue[0];
+      bibleRun.phase = "ask";
+      bibleRun.result = null;
+      bibleRun.flipSeen = false;
+      bibleRun.fresh = true;
+      dealBibleRun(bibleRun, bibleCardById(deck, bibleRun.current), loadBible(localStorage).pick);
+      render();
+    },
+    onBack: () => { bibleRun = null; screen = "bible"; render(); },
     onHome: goHome,
   });
 }
@@ -2682,7 +2811,7 @@ function el(tag, attrs = {}, children = []) {
 }
 
 function render() {
-  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay", "colors", "colorpack", "colorplay", "flash", "flashplay"].includes(screen);
+  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay", "colors", "colorpack", "colorplay", "flash", "flashplay", "bible", "bibleplay"].includes(screen);
   if ((screen === "gym" || screen === "gymdone") && !gym) screen = "home";
   if ((screen === "sprint" || screen === "sprintdone") && !sprint) screen = "home";
   document.title = plain ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
@@ -2694,6 +2823,9 @@ function render() {
   if (screen === "gym" && gym?.question?.kind === "spell" && !gym.feedback?.done) {
     window.setTimeout(() => document.querySelector("[data-spell-input]")?.focus(), 0);
   }
+  if (screen === "bibleplay" && bibleRun?.phase === "ask" && bibleRun.mode === "type") {
+    window.setTimeout(() => document.querySelector("[data-bible-input]")?.focus(), 0);
+  }
   const shell = el("main", { class: "shell" });
   if (screen === "home") shell.append(renderHome());
   else if (screen === "math") shell.append(renderMath());
@@ -2704,6 +2836,8 @@ function render() {
   else if (screen === "colorplay") shell.append(renderColorPlay());
   else if (screen === "flash") shell.append(renderFlashScreen());
   else if (screen === "flashplay") shell.append(renderFlashPlayScreen());
+  else if (screen === "bible") shell.append(renderBibleScreen());
+  else if (screen === "bibleplay") shell.append(renderBiblePlayScreen());
   else if (screen === "reading") shell.append(renderReadingList());
   else if (screen === "gymhome") shell.append(renderGymHome());
   else if (screen === "gym") shell.append(renderGym());

@@ -1276,3 +1276,78 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
   55% { transform: scale(1.06); }
   100% { transform: scale(1); }
 }
+
+.bible-title { font-size: clamp(1.55rem, 4.2vw, 2.3rem); }
+.bible-play .top .count:first-child { min-width: 0; }
+.bible-play .top .count:last-child { white-space: nowrap; flex: none; }
+.bible-deck .subject-name { font-size: 1.2rem; }
+.bible-scene { min-height: 500px; }
+.bible-play .flash-card { height: 440px; }
+.bible-body {
+  bottom: 16px;
+  overflow: auto;
+}
+.bible-answer {
+  margin: 0;
+  font-family: "Marker Felt", "Chalkboard SE", "Patrick Hand", "Comic Sans MS", cursive;
+  color: #1b2a52;
+  font-size: 1.35rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.bible-play .bible-stamp {
+  position: static;
+  display: block;
+  transform: none;
+  margin-top: 12px;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.bible-typebox { display: flex; flex-direction: column; gap: 8px; }
+.bible-type {
+  width: 100%;
+  min-height: 72px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 3px #e6dfc9;
+  font: inherit;
+  font-family: "Marker Felt", "Chalkboard SE", "Patrick Hand", "Comic Sans MS", cursive;
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #1b2a52;
+}
+.bible-order { display: flex; flex-direction: column; gap: 12px; }
+.bible-slots, .bible-bank { display: flex; flex-direction: column; gap: 8px; }
+.bible-order-label { margin: 0; font-size: 0.95rem; font-weight: 900; }
+.bible-order-hint { margin: 0; font-weight: 700; color: var(--soft-ink); }
+.bible-part {
+  width: 100%;
+  min-height: 52px;
+  min-width: 44px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: #fffdf6;
+  box-shadow: inset 0 0 0 3px #c5d7ef, 0 4px 0 #d9d1b9;
+  font: inherit;
+  font-weight: 800;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  text-align: left;
+  color: #1b2a52;
+  touch-action: manipulation;
+}
+.bible-part.is-placed { background: #eef5ff; }
+.bible-play .flash-brick {
+  height: auto;
+  white-space: normal;
+  line-height: 1.25;
+  padding: 16px 14px 12px;
+  font-size: 1.15rem;
+}
+.bible-play .flash-brick[data-bool] { font-size: 1.8rem; min-height: 88px; }
+.bible-play .primary:disabled { opacity: 0.55; }

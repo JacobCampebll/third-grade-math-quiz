@@ -1,4 +1,4 @@
-const CACHE_NAME = "g3-study-v19";
+const CACHE_NAME = "g3-study-v20";
 
 // A document is this worker's own directory (with or without a trailing
 // slash) or any HTML file. The directory is "/" at the site root and the
@@ -16,8 +16,8 @@ const SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./assets/styles.css?v=study19",
-  "./assets/quiz.js?v=study19",
+  "./assets/styles.css?v=study20",
+  "./assets/quiz.js?v=study20",
   "./assets/fun.js?v=study13",
   "./assets/lessons.js?v=study13",
   "./assets/account.js?v=study7",
@@ -46,6 +46,9 @@ const SHELL = [
   "./assets/flashcards.js?v=study18",
   "./assets/flashcards-data.js",
   "./assets/flash-play.js?v=study19",
+  "./assets/bible-quiz-data.js",
+  "./assets/bible.js?v=study20",
+  "./assets/bible-play.js?v=study20",
   "./assets/words.js?v=study13",
   "./assets/kingdom.js?v=study13",
   "./assets/badges.js?v=study17",
