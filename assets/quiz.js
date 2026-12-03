@@ -1981,35 +1981,57 @@ function svgEl(name, attrs = {}) {
   return node;
 }
 
+// A toy-brick knight: helmet with a plume, armor, shield, and sword.
 function mascot(mood) {
   const svg = svgEl("svg", { viewBox: "0 0 120 156", class: "mascot", "aria-hidden": "true", focusable: "false" });
-  const add = (name, attrs) => svg.append(svgEl(name, attrs));
+  const line = "#1d2433";
+  const steel = "#c3cad8";
+  const steelDark = "#8a94a6";
+  const skin = "#ffcf33";
+  const add = (name, attrs) => svg.append(svgEl(name, { stroke: line, "stroke-width": 2, "stroke-linejoin": "round", ...attrs }));
   const armUp = mood === "hop" || mood === "cheer";
-  add("path", { d: "M32 82 L16 132 L60 118 L104 132 L88 82 Z", fill: "#243056" });
-  add("rect", { x: 38, y: 116, width: 18, height: 26, rx: 4, fill: "#1565c0" });
-  add("rect", { x: 64, y: 116, width: 18, height: 26, rx: 4, fill: "#1565c0" });
-  add("rect", { x: 34, y: 138, width: 24, height: 10, rx: 3, fill: "#1a1a1a" });
-  add("rect", { x: 62, y: 138, width: 24, height: 10, rx: 3, fill: "#1a1a1a" });
-  add("rect", { x: 34, y: 74, width: 52, height: 46, rx: 6, fill: "#c62828" });
-  add("circle", { cx: 50, cy: 88, r: 5, fill: "#ffd7d4", stroke: "#8e1616", "stroke-width": 1.5 });
-  add("circle", { cx: 70, cy: 88, r: 5, fill: "#ffd7d4", stroke: "#8e1616", "stroke-width": 1.5 });
-  add("polygon", { points: "60,98 63,106 72,106 65,111 68,120 60,114 52,120 55,111 48,106 57,106", fill: "#f5c400" });
-  add("rect", { x: 16, y: 80, width: 16, height: 34, rx: 4, fill: "#f0b8a0" });
-  add("rect", { x: 16, y: 108, width: 16, height: 12, rx: 3, fill: "#f0b8a0" });
-  if (armUp) {
-    add("rect", { x: 90, y: 40, width: 14, height: 40, rx: 4, fill: "#f0b8a0" });
-    add("rect", { x: 88, y: 30, width: 16, height: 14, rx: 3, fill: "#f0b8a0" });
-  } else {
-    add("rect", { x: 88, y: 80, width: 16, height: 34, rx: 4, fill: "#f0b8a0" });
-    add("rect", { x: 88, y: 108, width: 16, height: 12, rx: 3, fill: "#f0b8a0" });
-  }
-  add("rect", { x: 34, y: 24, width: 52, height: 46, rx: 8, fill: "#8fd4f8", stroke: "#1a1a1a", "stroke-width": 2 });
-  add("rect", { x: 36, y: 12, width: 12, height: 14, rx: 2, fill: "#d5dbe6" });
-  add("rect", { x: 54, y: 8, width: 12, height: 18, rx: 2, fill: "#eef2f8" });
-  add("rect", { x: 72, y: 12, width: 12, height: 14, rx: 2, fill: "#d5dbe6" });
-  add("rect", { x: 46, y: 38, width: 8, height: 10, rx: 2, fill: "#1a1a1a" });
-  add("rect", { x: 66, y: 38, width: 8, height: 10, rx: 2, fill: "#1a1a1a" });
-  add("path", { d: "M48 56 Q60 66 72 56", fill: "none", stroke: "#1a1a1a", "stroke-width": 2.5, "stroke-linecap": "round" });
+
+  // Legs and feet
+  add("rect", { x: 37, y: 112, width: 21, height: 34, rx: 3, fill: steelDark });
+  add("rect", { x: 62, y: 112, width: 21, height: 34, rx: 3, fill: steelDark });
+  add("rect", { x: 35, y: 138, width: 24, height: 10, rx: 3, fill: "#3b4354" });
+  add("rect", { x: 61, y: 138, width: 24, height: 10, rx: 3, fill: "#3b4354" });
+  add("rect", { x: 36, y: 104, width: 48, height: 10, rx: 3, fill: "#3b4354" });
+
+  // Body armor with a crest
+  add("path", { d: "M41 64 H79 L86 106 H34 Z", fill: steel });
+  add("path", { d: "M50 74 H70 V86 Q70 96 60 100 Q50 96 50 86 Z", fill: "#e3342f" });
+  add("path", { d: "M60 76 V97 M52 85 H68", fill: "none", stroke: "#ffc928", "stroke-width": 3.5 });
+
+  // Shield arm
+  add("path", { d: "M40 70 L27 96", fill: "none", stroke: line, "stroke-width": 15, "stroke-linecap": "round" });
+  add("path", { d: "M40 70 L27 96", fill: "none", stroke: steel, "stroke-width": 11, "stroke-linecap": "round" });
+  add("path", { d: "M4 80 H36 V100 Q36 118 20 126 Q4 118 4 100 Z", fill: "#2478e6" });
+  add("path", { d: "M20 82 V123 M6 98 H34", fill: "none", stroke: "#ffc928", "stroke-width": 4 });
+
+  // Neck and head
+  add("rect", { x: 51, y: 58, width: 18, height: 8, rx: 2, fill: skin });
+  add("rect", { x: 43, y: 28, width: 34, height: 32, rx: 8, fill: skin });
+  add("circle", { cx: 53, cy: 45, r: 2.6, fill: line, stroke: "none" });
+  add("circle", { cx: 67, cy: 45, r: 2.6, fill: line, stroke: "none" });
+  add("path", { d: "M53 52 Q60 58 67 52", fill: "none", "stroke-width": 2.2, "stroke-linecap": "round" });
+
+  // Helmet with nose guard and plume
+  add("path", { d: "M56 14 Q50 0 70 2 Q84 4 84 16 Q76 10 66 14 Z", fill: "#e3342f" });
+  add("path", { d: "M39 52 V30 Q39 11 60 11 Q81 11 81 30 V52 H74 V37 H63 V46 H57 V37 H46 V52 Z", fill: steel });
+  add("path", { d: "M39 31 H81", fill: "none", stroke: steelDark, "stroke-width": 3 });
+
+  // Sword arm
+  const hand = armUp ? [101, 50] : [95, 98];
+  const arm = `M80 70 L${hand[0]} ${hand[1]}`;
+  add("path", { d: arm, fill: "none", stroke: line, "stroke-width": 15, "stroke-linecap": "round" });
+  add("path", { d: arm, fill: "none", stroke: steel, "stroke-width": 11, "stroke-linecap": "round" });
+  const [hx, hy] = hand;
+  add("path", { d: `M${hx - 3} ${hy - 6} L${hx} ${hy - 45} L${hx + 3} ${hy - 6} Z`, fill: "#eef1f6" });
+  add("rect", { x: hx - 10, y: hy - 9, width: 20, height: 5, rx: 2, fill: "#ffc928" });
+  add("rect", { x: hx - 2.5, y: hy - 4, width: 5, height: 14, rx: 2, fill: "#8a5a2b" });
+  add("circle", { cx: hx, cy: hy + 1, r: 6.5, fill: skin });
+  add("circle", { cx: 27, cy: 98, r: 6.5, fill: skin });
   return el("div", { class: `mascot-wrap${mood === "hop" ? " mascot-cheer" : ""}` }, [svg]);
 }
 
