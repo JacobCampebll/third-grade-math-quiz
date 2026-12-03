@@ -3,6 +3,7 @@
 import { playCue } from "./fun.js?v=study13";
 import {
   arrayCells,
+  cardPlace,
   choiceList,
   prettyMath,
   repeatedGroups,
@@ -149,7 +150,6 @@ function indexFace(card, deck, side, run, number, total) {
     if (deck.kind === "equation") kids.push(groupsFigure(card));
     if (deck.kind === "array") kids.push(arrayFigure(card, true));
     if (run.done) kids.push(el("p", { class: "flash-note" }, ["Deck complete!", starBurst()]));
-    kids.push(el("p", { class: "flash-next-hint" }, "Next card"));
   }
   return el("div", { class: `flash-face ${front ? "front" : "back"}`, "data-flash-side": front ? "question" : "answer" }, kids);
 }
@@ -228,9 +228,7 @@ export function renderFlashDecks(hooks) {
 export function renderFlashCard(hooks) {
   const { deck, card, run } = hooks;
   if (!deck || !card) return el("section", { class: "card", "data-screen": "flashplay" }, [el("p", {}, "Pick a deck.")]);
-  const total = deck.cards.length;
-  const doneCount = run.cleared.length;
-  const number = Math.max(1, deck.cards.findIndex((item) => item.id === card.id) + 1);
+  const { number, total } = cardPlace(deck, card.id);
   const flipped = run.phase === "answer";
   const playFlip = flipped && !run.flipSeen;
   if (playFlip) run.flipSeen = true;
@@ -245,10 +243,10 @@ export function renderFlashCard(hooks) {
   return el("section", { class: "card flash-play", "data-screen": "flashplay", "data-flash-deck": deck.id, "data-flash-card": card.id, "data-flash-phase": run.phase }, [
     el("div", { class: "top" }, [
       el("p", { class: "count" }, deck.name),
-      el("p", { class: "count" }, `${doneCount} of ${total}`),
+      el("p", { class: "count", "data-flash-count": "true" }, `${number} of ${total}`),
     ]),
-    el("div", { class: "track flash-progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(doneCount), "aria-label": "Cards cleared" }, [
-      el("span", { style: `width:${doneCount ? Math.max(8, Math.round((doneCount / total) * 100)) : 0}%` }),
+    el("div", { class: "track flash-progress", role: "progressbar", "aria-valuemin": "1", "aria-valuemax": String(total), "aria-valuenow": String(number), "aria-label": `Flash Card ${number} of ${total}` }, [
+      el("span", { style: `width:${Math.round((number / total) * 100)}%` }),
     ]),
     el("div", { class: "flash-scene" }, [
       el("div", { class: playFlip ? "flash-shadow is-lift" : "flash-shadow" }),

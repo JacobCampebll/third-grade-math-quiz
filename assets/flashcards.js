@@ -94,6 +94,12 @@ export function choiceList(card) {
     .map((item) => item.label);
 }
 
+export function cardPlace(deck, cardId) {
+  const cards = deck?.cards || [];
+  const index = cards.findIndex((item) => item.id === cardId);
+  return { number: index < 0 ? 1 : index + 1, total: cards.length || 1 };
+}
+
 export function requeue(queue, cardId) {
   const rest = queue.filter((id) => id !== cardId);
   rest.splice(Math.min(3, rest.length), 0, cardId);

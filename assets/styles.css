@@ -1109,7 +1109,6 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
 .flash-note, .flash-groups-title { position: relative; z-index: 1; margin: 4px 18px; text-align: center; font-weight: 800; }
 .flash-face.back .flash-groups, .flash-face.back .flash-array-wrap { position: absolute; left: 16px; right: 16px; bottom: 22px; }
 .flash-face.back .flash-groups { max-height: 92px; overflow: hidden; }
-.flash-next-hint { position: absolute; left: 18px; bottom: 10px; margin: 0; font-weight: 800; font-size: 0.9rem; color: #5d6b86; }
 .flash-stars { position: absolute; inset: 0; pointer-events: none; }
 .flash-stars span {
   position: absolute;

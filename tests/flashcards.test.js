@@ -5,6 +5,7 @@ import { FLASH_DECKS } from "../assets/flashcards-data.js";
 import {
   FLASH_CARD_COUNT,
   arrayCells,
+  cardPlace,
   gradeCard,
   normalizeAnswer,
   requeue,
@@ -82,4 +83,26 @@ test("every deck uses the classic index card", () => {
   assert.match(worker, /g3-study-v19/);
   assert.match(worker, /flash-play\.js\?v=study19/);
   assert.doesNotMatch(css, /fonts\.google|cdn\.|unpkg/i);
+});
+
+test("the header and the tab show the same card number when a miss comes back", () => {
+  const deck = FLASH_DECKS.find((item) => item.id === "unknown-product");
+  const missed = deck.cards[1];
+  const queue = requeue(deck.cards.map((card) => card.id), missed.id);
+  const place = cardPlace(deck, missed.id);
+  const header = `${place.number} of ${place.total}`;
+  const tab = `Flash Card ${place.number} of ${place.total}`;
+  assert.equal(place.number, 2);
+  assert.equal(place.total, 24);
+  assert.equal(header, "2 of 24");
+  assert.equal(tab, "Flash Card 2 of 24");
+  assert.notEqual(queue.indexOf(missed.id) + 1, place.number);
+  assert.equal(cardPlace(deck, queue[queue.indexOf(missed.id)]).number, place.number);
+  const play = readFileSync(new URL("../assets/flash-play.js", import.meta.url), "utf8");
+  assert.match(play, /cardPlace\(deck, card\.id\)/);
+  assert.match(play, /\$\{number\} of \$\{total\}/);
+  assert.match(play, /Flash Card \$\{number\} of \$\{total\}/);
+  assert.doesNotMatch(play, /doneCount/);
+  assert.doesNotMatch(play, /flash-next-hint/);
+  assert.equal((play.match(/Next card/g) || []).length, 1);
 });
