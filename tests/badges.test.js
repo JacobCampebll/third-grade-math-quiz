@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { BADGES, badgesFor, earnedIds, newBadges } from "../assets/badges.js";
+import { COLOR_PICTURE_IDS } from "../assets/color-packs.js";
 import { KEEP_DAYS, blankGym, finishSession, focusSkills, loadGym, recordAnswer, recordSprint, recordWord, sanitizeGym, saveGym, weekSummary } from "../assets/gym.js";
 
 const quizSource = readFileSync(new URL("../assets/quiz.js", import.meta.url), "utf8");
@@ -15,7 +16,7 @@ test("badges are earned from the numbers and never by default", () => {
   assert.deepEqual(earnedIds({ topLevel: 6, lowLevel: 2 }), ["level-4", "level-6"]);
   assert.deepEqual(earnedIds({ wordsMastered: 96, wordsTotal: 96 }), ["words-10", "words-25", "words-50", "words-all"]);
   assert.deepEqual(earnedIds({ wordsMastered: 0, wordsTotal: 0 }), []);
-  const everything = { stars: 5000, sessions: 9, sprintPlays: 9, dailyDone: true, bestStreak: 99, topLevel: 6, lowLevel: 6, wordsMastered: 96, wordsTotal: 96, sprintBest: 99, kingdomDone: true, passagesRead: 24, passagesTotal: 24, bossWins: 9, dinoIds: ["hatchlings", "stego", "waving", "triceratops", "plated"] };
+  const everything = { stars: 5000, sessions: 9, sprintPlays: 9, dailyDone: true, bestStreak: 99, topLevel: 6, lowLevel: 6, wordsMastered: 96, wordsTotal: 96, sprintBest: 99, kingdomDone: true, passagesRead: 24, passagesTotal: 24, bossWins: 9, dinoIds: ["hatchlings", "stego", "waving", "triceratops", "plated"], colorIds: COLOR_PICTURE_IDS };
   assert.equal(earnedIds(everything).length, BADGES.length);
   for (const badge of badgesFor({})) {
     assert.ok(badge.name.length > 2 && badge.how.length > 8, badge.id);

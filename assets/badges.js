@@ -4,6 +4,23 @@
 // Nothing is stored: each badge is worked out from
 // numbers the app already keeps, so a badge can never be lost or out of step.
 
+import { COLOR_PICTURES } from "./color-packs.js";
+
+const COLOR_ART = { decor: "holly", santa: "hat", animals: "paw", easter: "egg" };
+const COLOR_TONE = { decor: "r", santa: "y", animals: "g", easter: "p" };
+
+function colorBadges() {
+  return COLOR_PICTURES.map((picture) => ({
+    id: `color-${picture.id}`,
+    art: COLOR_ART[picture.pack],
+    tone: COLOR_TONE[picture.pack],
+    label: "",
+    name: `${picture.name} Painter`,
+    how: `Color the ${picture.name} picture.`,
+    earned: (context) => Array.isArray(context.colorIds) && context.colorIds.includes(picture.id),
+  }));
+}
+
 export const BADGES = [
   { id: "first-steps", art: "shoe", tone: "b", label: "", name: "First Steps", how: "Finish your first Brain Gym session.", earned: (c) => c.sessions + c.sprintPlays >= 1 },
   { id: "daily-hero", art: "rocket", tone: "t", label: "", name: "Daily Hero", how: "Finish a Daily Challenge.", earned: (c) => c.dailyDone },
@@ -34,13 +51,14 @@ export const BADGES = [
   { id: "dino-wave", art: "wave", tone: "g", label: "", name: "Waving Painter", how: "Color the waving dinosaur.", earned: (c) => hasDino(c, "waving") },
   { id: "dino-tri", art: "horn", tone: "r", label: "", name: "Frill Painter", how: "Color the Triceratops picture.", earned: (c) => hasDino(c, "triceratops") },
   { id: "dino-plated", art: "armor", tone: "p", label: "", name: "Armor Painter", how: "Color the plated dinosaur.", earned: (c) => hasDino(c, "plated") },
+  ...colorBadges(),
 ];
 
 function hasDino(context, id) {
   return Array.isArray(context.dinoIds) && context.dinoIds.includes(id);
 }
 
-const BLANK = { stars: 0, sessions: 0, sprintPlays: 0, dailyDone: false, bestStreak: 0, topLevel: 0, lowLevel: 0, wordsMastered: 0, wordsTotal: 0, sprintBest: 0, kingdomDone: false, passagesRead: 0, passagesTotal: 0, bossWins: 0, dinoIds: [] };
+const BLANK = { stars: 0, sessions: 0, sprintPlays: 0, dailyDone: false, bestStreak: 0, topLevel: 0, lowLevel: 0, wordsMastered: 0, wordsTotal: 0, sprintBest: 0, kingdomDone: false, passagesRead: 0, passagesTotal: 0, bossWins: 0, dinoIds: [], colorIds: [] };
 
 export function badgesFor(context) {
   const c = { ...BLANK, ...context };

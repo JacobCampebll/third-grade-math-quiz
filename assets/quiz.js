@@ -102,13 +102,46 @@ import {
   saveGym,
   trackState,
   wordCounts,
-} from "./gym.js?v=study16";
+} from "./gym.js?v=study17";
 import { WORDS, blanked, wordQuestion } from "./words.js?v=study13";
 import { READ_PASSAGES } from "./reading-gym.js?v=study13";
 import { KINGDOM_COLS, KINGDOM_ROWS, kingdomFor, newPieces } from "./kingdom.js?v=study13";
-import { badgesFor, earnedIds, newBadges } from "./badges.js?v=study16";
+import { badgesFor, earnedIds, newBadges } from "./badges.js?v=study17";
 import { PICTURES, isPictureComplete, loadDino, withDinoDone } from "./dino-color.js?v=study16";
-import { dinoTapButton, readDinoTapFill, renderDinoStage, writeDinoTapFill } from "./dino-play.js?v=study16";
+import { dinoTapButton, readDinoTapFill, renderDinoStage, writeDinoTapFill } from "./dino-play.js?v=study17";
+import {
+  PACKS,
+  colorComplete,
+  colorMisses,
+  loadColor,
+  pictureById,
+  reconcileColor,
+  recordColorFill,
+  recordColorMiss,
+  saveColor,
+  withColorDone,
+} from "./color-packs.js?v=study17";
+import {
+  isParentDevice,
+  performBackup,
+  readDeviceRole,
+  remoteGymReport,
+  writeDeviceRole,
+} from "./device-role.js?v=study17";
+import {
+  FLASH_DECKS,
+  deckById,
+  cardById,
+  gradeCard,
+  loadFlash,
+  masteredCount,
+  rememberCard,
+  saveFlash,
+  savePick,
+  startRun,
+  requeue,
+} from "./flashcards.js?v=study18";
+import { cueFor, renderFlashCard, renderFlashDecks } from "./flash-play.js?v=study19";
 import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study13";
 import { PASSAGE_SETS } from "./passages.js?v=study13";
 import {
@@ -182,6 +215,10 @@ let gym = null;
 let sprint = null;
 let dinoId = "";
 let dinoBadgeBefore = [];
+let colorPackId = "";
+let colorId = "";
+let colorBadgeBefore = [];
+let flashRun = null;
 let fxTimer = 0;
 let fxStamp = 0;
 const account = {
@@ -201,6 +238,11 @@ const account = {
   confirmRemoveId: "",
   backupFound: null,
   backupNote: "",
+  backupConfirm: null,
+  remoteFor: "",
+  remoteGym: null,
+  remoteError: "",
+  remoteLoading: false,
 };
 
 function ensureStreakSeed() {
@@ -394,6 +436,15 @@ function renderHome() {
         onClick: () => { screen = "dino"; render(); },
       }),
       tile({
+        attrs: { "data-color": "menu" },
+        tone: "red",
+        art: brickBuild("ornament"),
+        kicker: "Color by number",
+        name: "Color by Number",
+        note: colorMenuNote(),
+        onClick: () => { screen = "colors"; render(); },
+      }),
+      tile({
         attrs: { "data-subject": "reading" },
         tone: "blue",
         art: brickBuild("book"),
@@ -410,6 +461,19 @@ function renderHome() {
         name: "Vocabulary",
         note: peek(SETS.vocab),
         onClick: () => openSet(SETS.vocab),
+      }),
+    ]),
+    el("h2", {}, "Flash Cards"),
+    el("p", { class: "section-note" }, "One card at a time. Flip it to check."),
+    el("div", { class: "cards" }, [
+      tile({
+        attrs: { "data-flash": "menu" },
+        tone: "yellow",
+        art: brickBuild("cards"),
+        kicker: "5 decks",
+        name: "Flash Cards",
+        note: flashMenuNote(),
+        onClick: () => { screen = "flash"; render(); },
       }),
     ]),
   ]);
@@ -870,6 +934,7 @@ function badgeContext() {
     passagesRead: readCounts(gymData, READ_PASSAGES).done,
     passagesTotal: READ_PASSAGES.length,
     dinoIds: gymData.dinos?.done || [],
+    colorIds: gymData.colors?.done || [],
   };
 }
 
@@ -890,6 +955,9 @@ const BADGE_ART = {
   wave: ["g.....g.", "gg.gg.gg", ".gggggg.", "..gggg..", ".gg..gg.", "gg....gg"],
   horn: ["r..r..r", "rr.rr.rr", ".rrrrrr.", "..rrrr..", "..gggg..", "..gggg.."],
   armor: [".p.p.p.", "ppppppp", ".rrrrrr.", "rrrrrrrr", ".rrrrrr.", "rrrrrrrr"],
+  holly: ["..ggg..", ".ggrgg.", "ggggggg", ".grrrg.", "..ggg.."],
+  hat: ["...r...", "..rrr..", ".wwwww.", "rrrrrrr", ".rrrrr."],
+  paw: ["o.o.o..", "ooooo..", ".ooooo.", "..ooo..", "...o..."],
 };
 
 // A badge is a brick with a picture window. A locked badge is a grey brick
@@ -967,11 +1035,11 @@ function renderBadges() {
   ]);
 }
 
-function weekSection() {
-  const summary = weekSummary(gymData, todayString());
+function weekSection(data = gymData) {
+  const summary = weekSummary(data, todayString());
   if (!summary) return "";
   const { week, before } = summary;
-  const focus = focusSkills(gymReport(gymData, TRACKS));
+  const focus = focusSkills(gymReport(data, TRACKS));
   const lines = [];
   if (!week.daysPracticed) {
     lines.push("No Brain Gym practice in the last 7 days.");
@@ -985,7 +1053,7 @@ function weekSection() {
     if (weak.percent < 70) lines.push(`Could use help: ${weak.name} (${weak.percent}% right on the first try, level ${weak.level}).`);
     if (strong.id !== weak.id && strong.percent >= 80) lines.push(`Strongest: ${strong.name} (${strong.percent}%, level ${strong.level}).`);
   }
-  if (gymData.sprintBest) lines.push(`Fact Sprint best: ${gymData.sprintBest} right in 60 seconds.`);
+  if (data.sprintBest) lines.push(`Fact Sprint best: ${data.sprintBest} right in 60 seconds.`);
   return el("div", { "data-parent-week": String(week.daysPracticed) }, [
     el("h2", {}, "This week"),
     ...lines.map((line) => el("p", {}, line)),
@@ -1266,6 +1334,8 @@ const BUILDS = {
   star: ["...y...", "..yyy..", "yyyyyyy", ".yyyyy.", ".yy.yy."],
   dragon: [".....gg.", "....gggo", "g..ggg..", "gggggg..", ".g..g..."],
   dino: ["..ggg..", ".ggggg.", "ggggggg", ".g.r.g.", "g.....g"],
+  ornament: ["..r.r..", ".rrrrr.", "rrrrrrr", ".rrrrr.", "..rrr.."],
+  cards: ["yyyyyyy", "ywwwwwy", "ywwwwwy", "ywwwwwy", "yyyyyyy"],
 };
 
 function brickBuild(kind) {
@@ -1391,6 +1461,271 @@ function renderDinoMenu() {
   ]);
 }
 
+function colorMenuNote() {
+  const total = PACKS.reduce((sum, pack) => sum + pack.pictures.length, 0);
+  const done = gymData.colors?.done?.length || 0;
+  if (done >= total) return `All ${total} colored`;
+  if (!done) return `${total} pictures. Christmas first.`;
+  return `${done} of ${total} colored`;
+}
+
+function colorBook() {
+  return {
+    load: () => loadColor(localStorage),
+    save: (progress) => saveColor(localStorage, progress),
+    fill: recordColorFill,
+    miss: recordColorMiss,
+    complete: colorComplete,
+    misses: colorMisses,
+    reconcile: reconcileColor,
+  };
+}
+
+function syncColorCompletions() {
+  const progress = loadColor(localStorage);
+  let next = gymData;
+  let changed = false;
+  for (const pack of PACKS) {
+    for (const picture of pack.pictures) {
+      if (next.colors.done.includes(picture.id)) continue;
+      if (!colorComplete(progress, picture)) continue;
+      next = withColorDone(next, picture.id);
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  gymData = next;
+  saveGym(localStorage, gymData);
+  window.setTimeout(() => backupNow(true), 0);
+}
+
+function renderColorPacks() {
+  syncColorCompletions();
+  const done = new Set(gymData.colors.done);
+  const tones = ["red", "yellow", "green", "purple"];
+  return el("section", { class: "card", "data-screen": "colors" }, [
+    el("p", { class: "eyebrow" }, "Math"),
+    el("h1", {}, "Color by Number"),
+    el("p", {}, "Pick a pack. Multiply, then match the product to a crayon."),
+    dinoTapButton(readDinoTapFill(), () => {
+      writeDinoTapFill(!readDinoTapFill());
+      render();
+    }),
+    el("div", { class: "cards two" }, [
+      ...PACKS.map((pack, index) => {
+        const finished = pack.pictures.filter((picture) => done.has(picture.id)).length;
+        return tile({
+          attrs: { "data-color-pack": pack.id },
+          tone: tones[index] || "red",
+          art: symbolBrick(String(index + 1), tones[index] || "red"),
+          kicker: finished === pack.pictures.length ? "Colored" : "5 pictures",
+          name: pack.name,
+          note: finished ? `${finished} of ${pack.pictures.length} colored` : pack.tease,
+          onClick: () => { colorPackId = pack.id; screen = "colorpack"; render(); },
+        });
+      }),
+      tile({
+        attrs: { "data-dino": "pack" },
+        tone: "orange",
+        art: brickBuild("dino"),
+        kicker: "5 pictures",
+        name: "Dinosaurs",
+        note: dinoMenuNote(),
+        onClick: () => { screen = "dino"; render(); },
+      }),
+    ]),
+    el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "secondary", onClick: () => { screen = "math"; render(); } }, "Math towers"),
+      el("button", { type: "button", class: "secondary", onClick: goHome }, "All subjects"),
+    ]),
+  ]);
+}
+
+function renderColorPack() {
+  syncColorCompletions();
+  const pack = PACKS.find((item) => item.id === colorPackId);
+  if (!pack) return renderColorPacks();
+  const done = new Set(gymData.colors.done);
+  const tones = ["red", "yellow", "green", "blue", "purple"];
+  return el("section", { class: "card", "data-screen": "colorpack", "data-pack": pack.id }, [
+    el("p", { class: "eyebrow" }, "Color by Number"),
+    el("h1", {}, pack.name),
+    el("p", {}, "Tap a shape, pick the crayon for that product, then brush it in."),
+    dinoTapButton(readDinoTapFill(), () => {
+      writeDinoTapFill(!readDinoTapFill());
+      render();
+    }),
+    el("div", { class: "cards two" }, pack.pictures.map((picture, index) => tile({
+      attrs: { "data-color-id": picture.id },
+      tone: tones[index],
+      art: symbolBrick(String(index + 1), tones[index]),
+      kicker: done.has(picture.id) ? "Colored" : picture.level,
+      name: picture.name,
+      note: done.has(picture.id) ? "Sticker earned" : picture.tease,
+      onClick: () => { colorId = picture.id; screen = "colorplay"; render(); },
+    }))),
+    el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "secondary", onClick: () => { screen = "colors"; render(); } }, "All packs"),
+      el("button", { type: "button", class: "secondary", onClick: goHome }, "All subjects"),
+    ]),
+  ]);
+}
+
+function renderColorPlay() {
+  syncColorCompletions();
+  const picture = pictureById(colorId);
+  return renderDinoStage({
+    picture,
+    pictureId: colorId,
+    doneIds: gymData.colors.done.slice(),
+    tapToFill: readDinoTapFill(),
+    book: colorBook(),
+    onToggleTap: () => {
+      writeDinoTapFill(!readDinoTapFill());
+      render();
+    },
+    onBack: () => { screen = "colorpack"; render(); },
+    onHome: goHome,
+    onDone: (pictureId) => {
+      colorBadgeBefore = earnedIds(badgeContext());
+      gymData = withColorDone(gymData, pictureId);
+      saveGym(localStorage, gymData);
+      window.setTimeout(() => backupNow(true), 0);
+    },
+    refresh: () => render(),
+    badgeNote: () => newBadgeNote(colorBadgeBefore),
+  });
+}
+
+function flashMenuNote() {
+  const mastered = masteredCount(loadFlash(localStorage));
+  if (!mastered) return "120 cards";
+  return `${mastered} of 120 mastered`;
+}
+
+function renderFlashScreen() {
+  const saved = loadFlash(localStorage);
+  return renderFlashDecks({
+    decks: FLASH_DECKS,
+    saved,
+    pick: saved.pick,
+    onOpen: (deckId) => {
+      const deck = deckById(deckId);
+      if (!deck) return;
+      flashRun = startRun(deck);
+      screen = "flashplay";
+      render();
+    },
+    onTogglePick: () => {
+      saveFlash(localStorage, savePick(loadFlash(localStorage), !loadFlash(localStorage).pick));
+      render();
+    },
+    onHome: goHome,
+  });
+}
+
+function awardFlashStar() {
+  const gym = loadGym(localStorage);
+  gymData = { ...gym, stars: gym.stars + 1 };
+  saveGym(localStorage, gymData);
+  window.setTimeout(() => backupNow(true), 0);
+}
+
+function finishFlashAnswer(raw) {
+  if (!flashRun) return;
+  const deck = deckById(flashRun.deckId);
+  const card = cardById(deck, flashRun.current);
+  if (!deck || !card) return;
+  const result = gradeCard(deck, card, raw);
+  if (result.kind === "empty") return;
+  const wasNew = !(loadFlash(localStorage).decks[deck.id]?.mastered || []).includes(card.id);
+  if (result.ok) {
+    if (!flashRun.missed.includes(card.id)) flashRun.firstTry += 1;
+    if (!flashRun.cleared.includes(card.id)) flashRun.cleared.push(card.id);
+    flashRun.queue = flashRun.queue.filter((id) => id !== card.id);
+    const remembered = rememberCard(loadFlash(localStorage), deck.id, card.id, flashRun.queue.length ? 0 : flashRun.firstTry);
+    saveFlash(localStorage, remembered.progress);
+    if (wasNew && remembered.star) awardFlashStar();
+    flashRun.done = flashRun.queue.length === 0;
+    if (flashRun.done) {
+      const saved = rememberCard(loadFlash(localStorage), deck.id, card.id, flashRun.firstTry);
+      saveFlash(localStorage, saved.progress);
+    }
+  } else {
+    if (!flashRun.missed.includes(card.id)) flashRun.missed.push(card.id);
+    flashRun.queue = requeue(flashRun.queue, card.id);
+  }
+  flashRun.picked = raw;
+  flashRun.flipSeen = false;
+  flashRun.fresh = false;
+  flashRun.result = result;
+  flashRun.phase = "answer";
+  flashRun.fixing = false;
+  cueFor(result, flashRun.done);
+  render();
+}
+
+function renderFlashPlayScreen() {
+  if (!flashRun) return renderFlashScreen();
+  const deck = deckById(flashRun.deckId);
+  const card = cardById(deck, flashRun.current);
+  const saved = loadFlash(localStorage);
+  return renderFlashCard({
+    deck,
+    card,
+    run: flashRun,
+    pick: saved.pick,
+    pickToggle: true,
+    onTogglePick: () => {
+      saveFlash(localStorage, savePick(loadFlash(localStorage), !saved.pick));
+      render();
+    },
+    onKey: (key) => {
+      flashRun.fresh = false;
+      if (key === "Delete" || key === "⌫") flashRun.draft = flashRun.draft.slice(0, -1);
+      else if (flashRun.draft.length < 24) flashRun.draft += key === "x" ? "x" : key;
+      render();
+    },
+    onSubmit: () => finishFlashAnswer(flashRun.draft),
+    onChoice: (choice) => finishFlashAnswer(choice),
+    onBool: (value) => {
+      const falseOk = card?.a === "False" && value === "False";
+      if (falseOk) {
+        flashRun.fixing = true;
+        flashRun.draft = "";
+        render();
+        return;
+      }
+      finishFlashAnswer(value);
+    },
+    onFixCheck: () => {
+      flashRun.correction = flashRun.draft;
+      finishFlashAnswer("False");
+    },
+    onSkipFix: () => finishFlashAnswer("False"),
+    onNext: () => {
+      if (!flashRun || flashRun.done) {
+        flashRun = null;
+        screen = "flash";
+        render();
+        return;
+      }
+      flashRun.current = flashRun.queue[0];
+      flashRun.phase = "ask";
+      flashRun.draft = "";
+      flashRun.picked = "";
+      flashRun.result = null;
+      flashRun.flipSeen = false;
+      flashRun.fresh = true;
+      flashRun.fixing = false;
+      flashRun.correction = "";
+      render();
+    },
+    onBack: () => { flashRun = null; screen = "flash"; render(); },
+    onHome: goHome,
+  });
+}
+
 function renderDinoPlayScreen() {
   syncDinoCompletions();
   return renderDinoStage({
@@ -1420,6 +1755,15 @@ function renderMath() {
     el("h1", {}, "Choose a tower"),
     el("p", {}, "Older rounds stay saved. Starting a new one does not erase them."),
     el("div", { class: "cards two" }, [
+      tile({
+        attrs: { "data-color": "menu" },
+        tone: "red",
+        art: brickBuild("ornament"),
+        kicker: "Color by number",
+        name: "Color by Number",
+        note: colorMenuNote(),
+        onClick: () => { screen = "colors"; render(); },
+      }),
       tile({
         attrs: { "data-dino": "menu" },
         tone: "orange",
@@ -1704,6 +2048,56 @@ async function submitPin() {
   render();
 }
 
+function parentGymBlock() {
+  const parent = isParentDevice(localStorage);
+  if (!parent) return gymSection();
+  const profile = readActiveProfile(localStorage);
+  const note = el("p", { "data-parent-device-note": "true" }, "Quiz scores and the streak live on the iPad only.");
+  if (!profile?.id || !account.session) {
+    return el("div", { "data-parent-gym": "true", "data-gym-source": "backup" }, [
+      note,
+      el("p", {}, "Sign in and choose a child to view the iPad backup. This phone does not change it."),
+    ]);
+  }
+  ensureRemoteGym(profile);
+  if (account.remoteLoading && !account.remoteGym) {
+    return el("div", { "data-parent-gym": "true", "data-gym-source": "backup" }, [note, el("p", {}, "Reading the iPad backup…")]);
+  }
+  if (account.remoteError && !account.remoteGym) {
+    return el("div", { "data-parent-gym": "true", "data-gym-source": "backup" }, [note, el("p", { "data-backup-note": "true" }, account.remoteError)]);
+  }
+  if (!account.remoteGym) {
+    return el("div", { "data-parent-gym": "true", "data-gym-source": "backup" }, [note, el("p", {}, "Reading the iPad backup…")]);
+  }
+  const banner = el("div", { "data-remote-gym": "true" }, [
+    note,
+    el("h2", {}, account.remoteGym.heading),
+  ]);
+  return gymSection(account.remoteGym.gym, banner);
+}
+
+function ensureRemoteGym(profile) {
+  if (!account.client || !account.session || account.remoteFor === profile.id) return;
+  account.remoteFor = profile.id;
+  account.remoteGym = null;
+  account.remoteError = "";
+  account.remoteLoading = true;
+  const name = profile.first_name;
+  fetchBackup(account.client, profile.id).then(({ data, error }) => {
+    if (account.remoteFor !== profile.id) return;
+    account.remoteLoading = false;
+    if (error) account.remoteError = "The iPad backup could not be read. Try again when online.";
+    else if (!data?.data) account.remoteError = `There is no backup for ${name} yet.`;
+    else account.remoteGym = remoteGymReport(data, name, backupWhen);
+    if (screen === "parent") render();
+  }).catch(() => {
+    if (account.remoteFor !== profile.id) return;
+    account.remoteLoading = false;
+    account.remoteError = "The iPad backup could not be read. Try again when online.";
+    if (screen === "parent") render();
+  });
+}
+
 function renderParent() {
   if (!parentUnlocked) {
     screen = "pin";
@@ -1714,10 +2108,11 @@ function renderParent() {
     el("p", { class: "eyebrow" }, "Parents"),
     el("h1", {}, "Progress"),
     el("p", {}, "Read only. Scores cannot be changed here."),
+    roleControl(),
     parentStreakLine(),
     report.weeks.length ? trendChart(report) : el("p", {}, "No saved scores yet."),
     el("div", { class: "table-wrap" }, [progressTable(report.rows)]),
-    gymSection(),
+    parentGymBlock(),
     renderAccount(),
     el("div", { class: "stack" }, [
       el("button", { type: "button", class: "secondary", onClick: () => downloadCsv(report.rows) }, "Export CSV"),
@@ -1794,12 +2189,15 @@ function renderAccount() {
     ]));
   } else {
     body.push(el("p", {}, view.email ? `Signed in as ${view.email}.` : "Signed in."));
-    if (view.childName) body.push(el("p", { "data-using-child": "true" }, `This iPad is for ${view.childName}.`));
-    else body.push(el("p", {}, "Add a first name. That is the child who practices on this iPad."));
+    if (!readDeviceRole(localStorage) && screen !== "parent") body.push(roleControl());
+    const parentDevice = isParentDevice(localStorage);
+    if (view.childName) body.push(el("p", { "data-using-child": "true" }, parentDevice ? `Viewing ${view.childName}. This phone does not change the iPad.` : `This iPad is for ${view.childName}.`));
+    else body.push(el("p", {}, parentDevice ? "Choose a child to view. This phone does not change the iPad." : "Add a first name. That is the child who practices on this iPad."));
     if (account.listError) body.push(el("p", { class: "account-note", "data-account-error": "true" }, account.listError));
     body.push(el("div", { class: "stack" }, account.profiles.map((profile) => {
       const using = view.childName && readActiveProfile(localStorage)?.id === profile.id;
-      if (account.confirmRemoveId === profile.id) {
+      const parentDevice = isParentDevice(localStorage);
+      if (!parentDevice && account.confirmRemoveId === profile.id) {
         return el("div", { class: "confirm" }, [
           el("p", {}, `Remove ${profile.first_name}? Scores on this iPad stay.`),
           el("div", { class: "stack" }, [
@@ -1814,8 +2212,8 @@ function renderAccount() {
           class: using ? "primary" : "secondary",
           "data-profile-id": profile.id,
           onClick: () => chooseProfile(profile),
-        }, using ? `${profile.first_name} · this iPad` : `Use ${profile.first_name}`),
-        el("button", { type: "button", class: "text-button", onClick: () => { account.confirmRemoveId = profile.id; paintAccount(); } }, "Remove"),
+        }, using ? `${profile.first_name} · ${parentDevice ? "view only" : "this iPad"}` : `${parentDevice ? "View" : "Use"} ${profile.first_name}`),
+        parentDevice ? "" : el("button", { type: "button", class: "text-button", onClick: () => { account.confirmRemoveId = profile.id; paintAccount(); } }, "Remove"),
       ]);
     })));
     if (view.childName) body.push(backupBlock(view.childName));
@@ -1846,20 +2244,73 @@ function renderAccount() {
   }, body);
 }
 
+function backupWhen(stamp) {
+  return new Date(stamp).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function chooseRole(role) {
+  writeDeviceRole(localStorage, role);
+  account.backupFound = null;
+  account.backupConfirm = null;
+  account.backupNote = "";
+  account.remoteFor = "";
+  account.remoteGym = null;
+  account.remoteError = "";
+  account.remoteLoading = false;
+  render();
+}
+
+function roleControl() {
+  const role = readDeviceRole(localStorage);
+  const kid = "This is Jackson's iPad (kid device)";
+  const phone = "This is a parent phone (view only)";
+  const current = role === "parent"
+    ? "This device is a parent phone (view only)."
+    : role === "kid"
+      ? "This device is Jackson's iPad (kid device)."
+      : "Where is this device?";
+  return el("div", { class: "confirm role-pick", "data-device-role": role || "ask" }, [
+    el("p", {}, current),
+    el("div", { class: "stack" }, [
+      el("button", { type: "button", class: role === "kid" ? "primary" : "secondary", "data-role": "kid", onClick: () => chooseRole("kid") }, kid),
+      el("button", { type: "button", class: role === "parent" ? "primary" : "secondary", "data-role": "parent", onClick: () => chooseRole("parent") }, phone),
+    ]),
+  ]);
+}
+
 function backupBlock(childName) {
+  const parent = isParentDevice(localStorage);
   const found = account.backupFound;
-  const when = (stamp) => new Date(stamp).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const children = [
     el("h3", {}, "Brain Gym backup"),
-    el("p", { class: "account-note" }, `Saves ${childName}'s stars, levels, words, and kingdom to this parent account, so they can be put on another device. While you are signed in, a copy is also saved after each finished session.`),
+    el("p", { class: "account-note" }, parent
+      ? `View only. This phone can look at ${childName}'s backup. It does not replace it or save over it.`
+      : `Saves ${childName}'s stars, levels, words, and kingdom to this parent account, so they can be put on another device. While you are signed in, a copy is also saved after each finished session.`),
   ];
-  if (found) {
-    children.push(el("div", { class: "confirm", "data-backup-found": "true" }, [
-      el("p", {}, `Backup from ${when(found.updated_at)} has ${found.stars} stars. This device has ${gymData.stars}. Restoring replaces what is on this device.`),
+  if (account.backupConfirm && !parent) {
+    children.push(el("div", { class: "confirm", "data-backup-confirm": "true" }, [
+      el("p", {}, `This device has less progress than the saved backup (${account.backupConfirm.savedStars} stars saved, ${account.backupConfirm.deviceStars} stars here). Replace the saved backup anyway?`),
+      el("div", { class: "stack" }, [
+        el("button", { type: "button", class: "secondary", "data-backup-replace": "true", onClick: () => backupNow(false, { confirmed: true }) }, "Replace the saved backup"),
+        el("button", { type: "button", class: "secondary", onClick: () => { account.backupConfirm = null; account.backupNote = "Kept the saved backup."; paintAccount(); } }, "Keep the saved backup"),
+      ]),
+    ]));
+  } else if (found) {
+    children.push(el("div", { class: "confirm", "data-backup-found": "true" }, parent ? [
+      el("p", {}, `Backup from ${backupWhen(found.updated_at)} has ${found.stars} stars. Nothing on this phone was changed.`),
+      el("div", { class: "stack" }, [
+        el("button", { type: "button", class: "secondary", onClick: () => { account.backupFound = null; paintAccount(); } }, "Close"),
+      ]),
+    ] : [
+      el("p", {}, `Backup from ${backupWhen(found.updated_at)} has ${found.stars} stars. This device has ${gymData.stars}. Restoring replaces what is on this device.`),
       el("div", { class: "stack" }, [
         el("button", { type: "button", class: "secondary", "data-backup-apply": "true", onClick: applyBackup }, "Replace with the backup"),
         el("button", { type: "button", class: "secondary", onClick: () => { account.backupFound = null; paintAccount(); } }, "Keep this device"),
       ]),
+    ]));
+  } else if (parent) {
+    children.push(el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "secondary", "data-backup-find": "true", disabled: account.busy ? "true" : null, onClick: findBackup }, "View backup"),
     ]));
   } else {
     children.push(el("div", { class: "stack" }, [
@@ -1868,24 +2319,47 @@ function backupBlock(childName) {
     ]));
   }
   if (account.backupNote) children.push(el("p", { class: "account-note", "data-backup-note": "true" }, account.backupNote));
-  return el("div", { class: "backup", "data-backup": "true" }, children);
+  return el("div", { class: "backup", "data-backup": parent ? "view" : "true" }, children);
 }
 
 // Quiet mode runs after a finished session and never shows an error to the child.
-async function backupNow(quiet) {
+async function backupNow(quiet, options = {}) {
+  if (isParentDevice(localStorage)) return;
   const profile = readActiveProfile(localStorage);
   if (!account.client || !account.session || !profile?.id) return;
-  if (!quiet) { account.busy = true; account.backupNote = ""; paintAccount(); }
-  let failed = false;
+  if (!quiet) { account.busy = true; account.backupNote = ""; account.backupConfirm = null; paintAccount(); }
+  const next = loadGym(localStorage);
+  let plan;
   try {
-    const { error } = await saveBackup(account.client, profile.id, loadGym(localStorage));
-    failed = Boolean(error);
+    plan = await performBackup({
+      role: readDeviceRole(localStorage),
+      quiet: quiet === true,
+      confirmed: options.confirmed === true,
+      next,
+      fetchRow: async () => {
+        const { data, error } = await fetchBackup(account.client, profile.id);
+        if (error) return { error };
+        return { data: data?.data ?? null };
+      },
+      upsert: async (gym) => {
+        const { error } = await saveBackup(account.client, profile.id, gym);
+        if (error) throw new Error("save");
+      },
+    });
   } catch {
-    failed = true;
+    plan = { save: false, reason: "error", wrote: false };
   }
   if (quiet) return;
   account.busy = false;
-  account.backupNote = failed ? "The backup could not be saved. Progress on this device is safe. Try again when online." : "Backed up just now.";
+  if (plan.reason === "confirm") {
+    account.backupConfirm = { savedStars: sanitizeGym(plan.existing || {}).stars, deviceStars: next.stars };
+    account.backupNote = "";
+  } else if (plan.wrote) {
+    account.backupConfirm = null;
+    account.backupNote = "Backed up just now.";
+  } else {
+    account.backupNote = "The backup could not be saved. Progress on this device is safe. Try again when online.";
+  }
   paintAccount();
 }
 
@@ -1907,12 +2381,13 @@ async function findBackup() {
   account.busy = false;
   if (failed) account.backupNote = "The backup could not be read. Try again when online.";
   else if (!row?.data) account.backupNote = "There is no backup for this name yet.";
+  else if (isParentDevice(localStorage)) account.backupFound = { updated_at: row.updated_at, stars: sanitizeGym(row.data).stars };
   else account.backupFound = { updated_at: row.updated_at, stars: sanitizeGym(row.data).stars, data: row.data };
   paintAccount();
 }
 
 function applyBackup() {
-  if (!account.backupFound) return;
+  if (isParentDevice(localStorage) || !account.backupFound?.data) return;
   gymData = sanitizeGym(account.backupFound.data);
   saveGym(localStorage, gymData);
   account.backupFound = null;
@@ -2029,6 +2504,10 @@ function chooseProfile(profile) {
   const saved = writeActiveProfile(localStorage, profile);
   account.message = saved.ok ? "" : firstNameError(saved.reason);
   account.confirmRemoveId = "";
+  account.remoteFor = "";
+  account.remoteGym = null;
+  account.remoteError = "";
+  account.remoteLoading = false;
   paintAccount();
 }
 
@@ -2055,7 +2534,7 @@ async function addProfile() {
 }
 
 async function removeProfile(id) {
-  if (!account.client || account.busy) return;
+  if (isParentDevice(localStorage) || !account.client || account.busy) return;
   account.busy = true;
   try {
     const { error } = await deleteProfile(account.client, id);
@@ -2083,6 +2562,8 @@ async function signOutHere() {
       account.profiles = [];
       account.linkSent = false;
       account.confirmRemoveId = "";
+      account.remoteFor = "";
+      account.remoteGym = null;
       account.message = "";
     }
   } catch {
@@ -2134,16 +2615,24 @@ function trendChart(report) {
   ]);
 }
 
-function gymSection() {
-  gymData = loadGym(localStorage);
-  const rows = gymReport(gymData, TRACKS);
-  const words = wordCounts(gymData, WORDS);
-  const rank = rankFor(gymData.stars);
-  return el("div", { "data-parent-gym": "true" }, [
-    weekSection(),
-    rewardForm(),
+function rewardReadOnly(data) {
+  const reward = rewardProgress(data);
+  if (!reward) return "";
+  return el("p", {}, reward.done ? `Reward from the iPad: ${reward.text}.` : `Reward on the iPad: ${reward.text}. ${reward.have} of ${reward.need} stars.`);
+}
+
+function gymSection(gym, banner) {
+  const data = gym || loadGym(localStorage);
+  if (!gym) gymData = data;
+  const rows = gymReport(data, TRACKS);
+  const words = wordCounts(data, WORDS);
+  const rank = rankFor(data.stars);
+  return el("div", { "data-parent-gym": "true", "data-gym-source": gym ? "backup" : "device", "data-gym-stars": String(data.stars) }, [
+    banner || "",
+    weekSection(data),
+    gym ? rewardReadOnly(data) : rewardForm(),
     el("h2", {}, "Brain Gym"),
-    el("p", {}, `${gymData.stars} stars (${rank.name}) over ${gymData.sessions} finished ${gymData.sessions === 1 ? "session" : "sessions"}. Levels run from 1 to ${MAX_LEVEL}. Level 2 is about the middle of grade 3, and levels 4 to ${MAX_LEVEL} are grade 4 and 5 work. A skill moves up after 3 first-try answers in a row.`),
+    el("p", {}, `${data.stars} stars (${rank.name}) over ${data.sessions} finished ${data.sessions === 1 ? "session" : "sessions"}. Levels run from 1 to ${MAX_LEVEL}. Level 2 is about the middle of grade 3, and levels 4 to ${MAX_LEVEL} are grade 4 and 5 work. A skill moves up after 3 first-try answers in a row.`),
     el("div", { class: "table-wrap" }, [
       el("table", { class: "cars progress-table" }, [
         el("thead", {}, [el("tr", {}, ["Skill", "Level", "Working on", "Right on first try", "Last practiced"].map((label) => el("th", {}, label)))]),
@@ -2193,7 +2682,7 @@ function el(tag, attrs = {}, children = []) {
 }
 
 function render() {
-  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay"].includes(screen);
+  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay", "colors", "colorpack", "colorplay", "flash", "flashplay"].includes(screen);
   if ((screen === "gym" || screen === "gymdone") && !gym) screen = "home";
   if ((screen === "sprint" || screen === "sprintdone") && !sprint) screen = "home";
   document.title = plain ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
@@ -2210,6 +2699,11 @@ function render() {
   else if (screen === "math") shell.append(renderMath());
   else if (screen === "dino") shell.append(renderDinoMenu());
   else if (screen === "dinoplay") shell.append(renderDinoPlayScreen());
+  else if (screen === "colors") shell.append(renderColorPacks());
+  else if (screen === "colorpack") shell.append(renderColorPack());
+  else if (screen === "colorplay") shell.append(renderColorPlay());
+  else if (screen === "flash") shell.append(renderFlashScreen());
+  else if (screen === "flashplay") shell.append(renderFlashPlayScreen());
   else if (screen === "reading") shell.append(renderReadingList());
   else if (screen === "gymhome") shell.append(renderGymHome());
   else if (screen === "gym") shell.append(renderGym());
