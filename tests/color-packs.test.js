@@ -99,7 +99,7 @@ test("the packs are on the menus and in the offline shell", () => {
   assert.match(quiz, /Color by Number/);
   assert.match(scenes, /Christmas Decor/);
   assert.match(scenes, /name: "Easter"/);
-  assert.match(worker, /g3-study-v18/);
+  assert.match(worker, /g3-study-v19/);
   for (const file of ["color-packs.js?v=study17", "color-scenes.js", "color-draw.js", "device-role.js?v=study17"]) {
     assert.ok(worker.includes(`"./assets/${file}"`), file);
   }

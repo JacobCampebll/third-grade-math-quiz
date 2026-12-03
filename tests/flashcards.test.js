@@ -64,3 +64,22 @@ test("every arrays card draws one cell per square", () => {
   assert.equal(gradeCard(deck, swapped, "2x3=6").ok, true);
   assert.equal(gradeCard(deck, swapped, "3x2=6").ok, true);
 });
+
+test("every deck uses the classic index card", () => {
+  const play = readFileSync(new URL("../assets/flash-play.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../assets/styles.css", import.meta.url), "utf8");
+  const worker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+  assert.match(play, /Flash Card \$\{number\} of \$\{total\}/);
+  assert.match(play, /Correct!/);
+  assert.match(play, /Not quite, it's/);
+  assert.match(play, /arrayFigure\(card, false\)/);
+  assert.match(css, /Marker Felt/);
+  assert.match(css, /#fffdf6/);
+  assert.match(css, /#e0373a/);
+  assert.match(css, /rotateY\(180deg\)/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.match(css, /@keyframes flash-turn/);
+  assert.match(worker, /g3-study-v19/);
+  assert.match(worker, /flash-play\.js\?v=study19/);
+  assert.doesNotMatch(css, /fonts\.google|cdn\.|unpkg/i);
+});

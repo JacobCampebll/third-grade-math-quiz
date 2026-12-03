@@ -141,7 +141,7 @@ import {
   startRun,
   requeue,
 } from "./flashcards.js?v=study18";
-import { cueFor, renderFlashCard, renderFlashDecks } from "./flash-play.js?v=study18";
+import { cueFor, renderFlashCard, renderFlashDecks } from "./flash-play.js?v=study19";
 import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study13";
 import { PASSAGE_SETS } from "./passages.js?v=study13";
 import {
@@ -1655,6 +1655,9 @@ function finishFlashAnswer(raw) {
     if (!flashRun.missed.includes(card.id)) flashRun.missed.push(card.id);
     flashRun.queue = requeue(flashRun.queue, card.id);
   }
+  flashRun.picked = raw;
+  flashRun.flipSeen = false;
+  flashRun.fresh = false;
   flashRun.result = result;
   flashRun.phase = "answer";
   flashRun.fixing = false;
@@ -1678,6 +1681,7 @@ function renderFlashPlayScreen() {
       render();
     },
     onKey: (key) => {
+      flashRun.fresh = false;
       if (key === "Delete" || key === "⌫") flashRun.draft = flashRun.draft.slice(0, -1);
       else if (flashRun.draft.length < 24) flashRun.draft += key === "x" ? "x" : key;
       render();
@@ -1709,7 +1713,10 @@ function renderFlashPlayScreen() {
       flashRun.current = flashRun.queue[0];
       flashRun.phase = "ask";
       flashRun.draft = "";
+      flashRun.picked = "";
       flashRun.result = null;
+      flashRun.flipSeen = false;
+      flashRun.fresh = true;
       flashRun.fixing = false;
       flashRun.correction = "";
       render();
