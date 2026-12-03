@@ -18,6 +18,7 @@ export const REVIEW_LIMIT = 30;
 export const BOSS_BONUS = 10;
 export const BOSS_QUESTIONS = 5;
 export const BOSS_NEED = 4;
+export const DINO_PICTURE_IDS = ["hatchlings", "stego", "waving", "triceratops", "plated"];
 
 // Colors for the knight's plume, shield, and crest, and the stars that unlock each.
 export const KNIGHT_COLORS = [
@@ -48,7 +49,7 @@ export const RANKS = [
 ];
 
 export function blankGym() {
-  return { tracks: {}, words: {}, stars: 0, sessions: 0, dailyDone: "", sprintBest: 0, sprintPlays: 0, days: {}, review: [], read: {}, spell: {}, boss: { week: "", won: false, wins: 0 }, knight: { ...KNIGHT_DEFAULT }, reward: null, sprintGhost: [] };
+  return { tracks: {}, words: {}, stars: 0, sessions: 0, dailyDone: "", sprintBest: 0, sprintPlays: 0, days: {}, review: [], read: {}, spell: {}, boss: { week: "", won: false, wins: 0 }, knight: { ...KNIGHT_DEFAULT }, reward: null, sprintGhost: [], dinos: { done: [] } };
 }
 
 function wholeNumber(value, fallback = 0) {
@@ -128,7 +129,19 @@ export function sanitizeGym(raw) {
     const kept = Object.keys(raw.days).filter((day) => isDay(day) && raw.days[day] && typeof raw.days[day] === "object").sort().slice(-KEEP_DAYS);
     for (const day of kept) gym.days[day] = cleanDay(raw.days[day]);
   }
+  gym.dinos = cleanDinos(raw.dinos);
   return gym;
+}
+
+function cleanDinos(raw) {
+  const allowed = new Set(DINO_PICTURE_IDS);
+  const found = new Set();
+  if (raw && typeof raw === "object" && Array.isArray(raw.done)) {
+    for (const id of raw.done) {
+      if (typeof id === "string" && allowed.has(id)) found.add(id);
+    }
+  }
+  return { done: DINO_PICTURE_IDS.filter((id) => found.has(id)) };
 }
 
 function shiftDay(day, by) {
