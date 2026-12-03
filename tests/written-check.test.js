@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { QUESTIONS } from "../assets/questions.js";
+import { QUESTIONS as ROUND4 } from "../assets/questions-r4.js";
 import { checkWrittenIdea } from "../assets/written-check.js";
 import { blankState, recordFirstAnswer, scoreState } from "../assets/grade.js";
 
@@ -102,3 +103,54 @@ test("a saved sentence is checked without changing the 21 point score", () => {
   assert.equal(scoreState(state, QUESTIONS).correct, 21);
   assert.equal(scoreState(state, QUESTIONS).total, 21);
 });
+
+const r4w1 = ROUND4.find((question) => question.id === "r4w1");
+const r4w2 = ROUND4.find((question) => question.id === "r4w2");
+const r4w3 = ROUND4.find((question) => question.id === "r4w3");
+
+test("tenths written check accepts same-amount sentences", () => {
+  expectStatus(r4w1, [
+    "They are the same amount. 4/10 means four tenths, and 0.4 is also four tenths.",
+    "Yes they are the same because 4/10 is four tenths.",
+    "4/10 and 0.4 are equal. Both mean four tenths.",
+  ], "match");
+  expectStatus(r4w1, [
+    "I am not sure yet.",
+    "They are decimals and fractions.",
+  ], "review");
+  expectStatus(r4w1, [
+    "They are not the same amount.",
+    "No, 4/10 is not equal to 0.4.",
+  ], "mismatch");
+});
+
+test("factors of 28 written check rejects adding pairs", () => {
+  expectStatus(r4w2, [
+    "That is not right. Those are pairs that add to 28. The factors of 28 are the numbers that multiply to 28: 1, 2, 4, 7, 14, and 28.",
+    "No. Factors multiply to 28, like 1, 2, 4, 7, 14, and 28.",
+  ], "match");
+  expectStatus(r4w2, [
+    "Those are not the factors.",
+    "The factors of 28 are different.",
+  ], "review");
+  expectStatus(r4w2, [
+    "Yes, 20+8 and 10+18 are the factors of 28.",
+    "That is right because those numbers add to 28.",
+  ], "mismatch");
+});
+
+test("pattern rule written check wants add 3 and 19", () => {
+  expectStatus(r4w3, [
+    "The rule is add 3 each time, so the next number is 19.",
+    "Add 3. The next number is 19.",
+  ], "match");
+  expectStatus(r4w3, [
+    "The next number is 19.",
+    "The rule is add 3.",
+  ], "review");
+  expectStatus(r4w3, [
+    "Multiply by 3. The next number is 21.",
+    "The next number is 20.",
+  ], "mismatch");
+});
+

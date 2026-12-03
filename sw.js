@@ -1,0 +1,64 @@
+const CACHE_NAME = "g3-study-v5";
+const SHELL = [
+  "./",
+  "./index.html",
+  "./manifest.json",
+  "./assets/styles.css?v=study5",
+  "./assets/quiz.js?v=study5",
+  "./assets/questions.js?v=study5",
+  "./assets/questions-r1.js?v=study5",
+  "./assets/questions-r3.js?v=study5",
+  "./assets/questions-r4.js?v=study5",
+  "./assets/reading.js?v=study5",
+  "./assets/vocabulary.js?v=study5",
+  "./assets/written-check.js?v=study5",
+  "./assets/grade.js?v=study5",
+  "./assets/parent-progress.js?v=study5",
+  "./assets/streak.js?v=study5",
+  "./assets/favicon.svg?v=study1",
+  "./assets/icon-192.png",
+  "./assets/icon-512.png",
+  "./assets/apple-touch-icon.png",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(
+      keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+    )).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  const isHtml = request.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/third-grade-math-quiz/") || url.pathname.endsWith("/third-grade-math-quiz");
+  if (isHtml) {
+    event.respondWith(
+      fetch(request).then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        return response;
+      }).catch(() => caches.match(request).then((cached) => cached || caches.match("./index.html")))
+    );
+    return;
+  }
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      if (cached) return cached;
+      return fetch(request).then((response) => {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        return response;
+      });
+    })
+  );
+});

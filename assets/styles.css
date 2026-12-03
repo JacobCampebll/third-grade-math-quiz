@@ -276,6 +276,43 @@ button:disabled { opacity: 0.45; }
 .figure { margin: 10px 0 18px; }
 .drawing { width: min(100%, 420px); height: auto; display: block; margin: 0 auto; }
 
+.tenths-figure { width: 100%; }
+.tenths-lesson { display: grid; gap: 16px; }
+.tenths-lesson-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  align-items: center;
+  justify-content: center;
+}
+.tenths-strip-wrap { flex: 1 1 220px; min-width: 0; text-align: center; }
+.tenths-strip { width: min(100%, 420px); }
+.tenths-strip-label {
+  margin: 6px 0 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--green-dark);
+}
+.tenths-also {
+  flex: 1 1 160px;
+  text-align: center;
+  padding: 8px 10px;
+}
+.tenths-decimal {
+  margin: 0;
+  font-size: clamp(2.8rem, 8vw, 4.2rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--green-dark);
+}
+.tenths-also-text {
+  margin: 8px 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.tenths-line { width: min(100%, 520px); }
+
+
 .cars {
   width: min(100%, 380px);
   margin: 0 auto;

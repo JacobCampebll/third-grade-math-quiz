@@ -35,8 +35,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Copy static site
         run: |
+          python3 scripts/write-icons.py
           mkdir -p _site/assets
-          cp index.html .nojekyll _site/
+          cp index.html .nojekyll manifest.json sw.js _site/
           cp assets/* _site/assets/
       - uses: actions/upload-pages-artifact@v3
         with:
