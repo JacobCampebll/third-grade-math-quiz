@@ -61,6 +61,7 @@ import {
   verifyPastedLink,
   writeActiveProfile,
 } from "./account.js?v=study7";
+import { playCue, soundsEnabled, writeSoundPref } from "./fun.js?v=study8";
 
 const SETS = {
   r1: { id: "r1", subject: "Math", title: "Math quiz", eyebrow: "Round 1", storageKey: "g3-math-quiz-v1", questions: ROUND1, intro: "24 questions about multiplication. No timer. One question at a time.", passage: "" },
@@ -94,7 +95,10 @@ let pinWaitUntil = 0;
 let pinMode = "unlock";
 let pinDraft = { currentOk: false, next: "" };
 let celebration = null;
+let party = false;
 let streakSeeded = false;
+let fxTimer = 0;
+let fxStamp = 0;
 const account = {
   configured: false,
   libraryReady: false,
@@ -130,11 +134,11 @@ function streakInfo() {
 function streakBadge() {
   const info = streakInfo();
   return el("div", { class: "streak-badge", "data-streak": String(info.current), "data-streak-nudge": info.nudge }, [
-    el("p", { class: "streak-flame", "aria-hidden": "true" }, info.current ? "🔥" : "✨"),
+    el("p", { class: "streak-flame", "aria-hidden": "true" }, "★"),
     el("p", { class: "streak-number" }, String(info.current)),
     el("p", { class: "streak-label" }, "day streak!"),
     el("p", { class: "streak-best" }, `Best ${info.best}`),
-    info.milestone ? el("p", { class: "streak-nudge" }, `${info.milestone} 🔥`) : "",
+    info.milestone ? el("p", { class: "streak-nudge" }, info.milestone) : "",
     info.nudge ? el("p", { class: "streak-nudge" }, info.nudge) : "",
   ]);
 }
@@ -144,13 +148,30 @@ function parentStreakLine() {
   return el("p", { class: "hint", "data-parent-streak": "true" }, `Streak ${info.current} · Best ${info.best}`);
 }
 
-function renderCelebration(info) {
-  const bits = Array.from({ length: 16 }, (_, index) => el("span", { class: "confetti", style: `--i:${index}` }));
-  return el("button", { type: "button", class: "celebrate", "data-celebration": "true", onClick: () => { celebration = null; render(); } }, [
-    el("span", { class: "celebrate-flame", "aria-hidden": "true" }, "🔥"),
-    el("span", { class: "celebrate-number" }, String(info.current)),
-    el("span", { class: "celebrate-label" }, info.milestone ? `${info.milestone} 🔥` : "day streak!"),
-    el("span", { class: "celebrate-hint" }, "Tap to keep going"),
+function renderParty() {
+  const info = celebration;
+  const score = scoreState(state, QUESTIONS);
+  const colors = ["#c62828", "#f5c400", "#1565c0", "#1b7a32", "#f4f7fb", "#e07a2f"];
+  const bits = Array.from({ length: 20 }, (_, index) => el("span", {
+    class: "confetti",
+    style: `--i:${index};--c:${colors[index % colors.length]}`,
+  }));
+  const streakLine = info
+    ? (info.milestone ? `${info.current} day streak! ${info.milestone}` : `${info.current} day streak!`)
+    : "";
+  return el("button", {
+    type: "button",
+    class: "celebrate",
+    "data-celebration": "true",
+    onClick: () => { celebration = null; party = false; render(); },
+  }, [
+    mascot("hop"),
+    el("div", { class: "celebrate-copy" }, [
+      el("span", { class: "celebrate-label" }, "You built the whole set!"),
+      el("span", { class: "celebrate-number" }, `${score.correct} of ${score.total}`),
+      streakLine ? el("span", { class: "celebrate-streak" }, streakLine) : "",
+      el("span", { class: "celebrate-hint" }, "Tap to keep going"),
+    ]),
     ...bits,
   ]);
 }
@@ -158,42 +179,102 @@ function renderCelebration(info) {
 function renderHome() {
   const childName = readActiveProfile(localStorage)?.first_name || "";
   return el("section", { class: "card", "data-screen": "home" }, [
-    el("p", { class: "eyebrow" }, "Grade 3"),
-    el("h1", {}, "Study"),
-    el("p", { class: "lede" }, "Pick a subject. Each one saves on its own on this iPad."),
-    childName ? el("p", { class: "hint", "data-active-child": "true" }, `This iPad is for ${childName}.`) : "",
-    streakBadge(),
-    el("div", { class: "cards" }, [
-      el("button", { type: "button", class: "subject", "data-subject": "math", onClick: () => { screen = "math"; render(); } }, [
-        el("span", { class: "subject-name" }, "Math"),
-        el("span", { class: "subject-note" }, "Rounds 1, 2, 3, and 4"),
-      ]),
-      el("button", { type: "button", class: "subject", "data-subject": "reading", onClick: () => openSet(SETS.reading) }, [
-        el("span", { class: "subject-name" }, "Reading"),
-        el("span", { class: "subject-note" }, peek(SETS.reading)),
-      ]),
-      el("button", { type: "button", class: "subject", "data-subject": "vocab", onClick: () => openSet(SETS.vocab) }, [
-        el("span", { class: "subject-name" }, "Vocabulary"),
-        el("span", { class: "subject-note" }, peek(SETS.vocab)),
+    el("div", { class: "home-banner" }, [
+      mascot("hop"),
+      el("div", {}, [
+        el("p", { class: "eyebrow" }, "Grade 3"),
+        el("h1", {}, "Build time!"),
       ]),
     ]),
+    el("p", { class: "lede" }, "Pick a build. Each one saves on its own on this iPad."),
+    childName ? el("p", { class: "hint", "data-active-child": "true" }, `This iPad is for ${childName}.`) : "",
+    soundButton(),
+    streakBadge(),
+    el("div", { class: "cards" }, [
+      subjectTile({
+        subject: "math",
+        fun: "Castle towers",
+        name: "Math",
+        art: "castle",
+        note: "Rounds 1, 2, 3, and 4",
+        onClick: () => { screen = "math"; render(); },
+      }),
+      subjectTile({
+        subject: "reading",
+        fun: "Quest scroll",
+        name: "Reading",
+        art: "scroll",
+        note: peek(SETS.reading),
+        onClick: () => openSet(SETS.reading),
+      }),
+      subjectTile({
+        subject: "vocab",
+        fun: "Star words",
+        name: "Vocabulary",
+        art: "stars",
+        note: peek(SETS.vocab),
+        onClick: () => openSet(SETS.vocab),
+      }),
+    ]),
   ]);
+}
+
+const ROUND_LOOK = {
+  r1: { fun: "Castle gate", art: "castle" },
+  r2: { fun: "Drawbridge", art: "bridge" },
+  r3: { fun: "Watchtower", art: "tower" },
+  r4: { fun: "Star tenths", art: "stars" },
+};
+
+function subjectTile({ subject, roundId, fun, name, art, note, onClick }) {
+  const attrs = { type: "button", class: "subject", onClick };
+  if (roundId) attrs["data-round-id"] = roundId;
+  else attrs["data-subject"] = subject;
+  return el("button", attrs, [
+    buildArt(art),
+    el("span", { class: "subject-fun" }, fun),
+    el("span", { class: "subject-name" }, name),
+    el("span", { class: "subject-note" }, note),
+  ]);
+}
+
+function buildArt(kind) {
+  return el("span", { class: `build build-${kind}`, "aria-hidden": "true" }, [
+    el("span", { class: "build-brick b0" }),
+    el("span", { class: "build-brick b1" }),
+    el("span", { class: "build-brick b2" }),
+    el("span", { class: "build-brick b3" }),
+  ]);
+}
+
+function soundButton() {
+  const on = soundsEnabled(localStorage);
+  return el("button", {
+    type: "button",
+    class: "sound-toggle",
+    "aria-pressed": on ? "true" : "false",
+    "aria-label": on ? "Sounds on" : "Sounds off",
+    onClick: () => {
+      writeSoundPref(localStorage, !on);
+      if (!on) playCue("tap", localStorage);
+      render();
+    },
+  }, on ? "Sounds on" : "Sounds off");
 }
 
 function renderMath() {
   return el("section", { class: "card", "data-screen": "math" }, [
     el("p", { class: "eyebrow" }, "Math"),
-    el("h1", {}, "Choose a round"),
+    el("h1", {}, "Choose a tower"),
     el("p", {}, "Older rounds stay saved. Starting Round 4 does not erase them."),
-    el("div", { class: "cards" }, [SETS.r1, SETS.r2, SETS.r3, SETS.r4].map((set) => el("button", {
-      type: "button",
-      class: "subject",
-      "data-round-id": set.id,
+    el("div", { class: "cards" }, [SETS.r1, SETS.r2, SETS.r3, SETS.r4].map((set) => subjectTile({
+      roundId: set.id,
+      fun: ROUND_LOOK[set.id].fun,
+      name: set.eyebrow,
+      art: ROUND_LOOK[set.id].art,
+      note: peek(set),
       onClick: () => openSet(set),
-    }, [
-      el("span", { class: "subject-name" }, set.eyebrow),
-      el("span", { class: "subject-note" }, peek(set)),
-    ]))),
+    }))),
     el("div", { class: "stack" }, [
       el("button", { type: "button", class: "secondary", onClick: goHome }, "All subjects"),
     ]),
@@ -276,6 +357,7 @@ function openSet(set) {
   passageText = set.passage || "";
   passageTitle = set.passageTitle || "";
   setId = set.id;
+  party = false;
   state = loadQuizState(localStorage, QUESTIONS, storageKey);
   index = Math.min(nextIndex(state, QUESTIONS), Math.max(QUESTIONS.length - 1, 0));
   screen = isComplete(state, QUESTIONS) ? "results" : stateHasProgress(state) ? "question" : "start";
@@ -284,11 +366,21 @@ function openSet(set) {
   render();
 }
 
+function cancelFx() {
+  fxStamp += 1;
+  if (fxTimer) {
+    window.clearTimeout(fxTimer);
+    fxTimer = 0;
+  }
+}
+
 function goHome() {
+  cancelFx();
   screen = "home";
   practice = null;
   confirmErase = false;
   parentUnlocked = false;
+  party = false;
   render();
 }
 
@@ -303,6 +395,7 @@ function lockButton() {
 }
 
 function onLock() {
+  cancelFx();
   pinBuffer = "";
   pinMessage = "";
   pinMode = "unlock";
@@ -795,6 +888,9 @@ function el(tag, attrs = {}, children = []) {
 function render() {
   document.title = screen === "home" || screen === "math" ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
   document.body.dataset.round = setId || "home";
+  document.body.dataset.screen = screen;
+  const theme = document.querySelector('meta[name="theme-color"]');
+  if (theme) theme.setAttribute("content", screen === "pin" || screen === "parent" ? "#efeae2" : "#3e4654");
   app.replaceChildren();
   const shell = el("main", { class: "shell" });
   if (screen === "home") shell.append(renderHome());
@@ -805,7 +901,8 @@ function render() {
   else if (screen === "results") shell.append(renderResults());
   else if (screen === "practice") shell.append(renderPractice());
   else shell.append(renderQuestion());
-  if (celebration && screen === "results") shell.append(renderCelebration(celebration));
+  shell.append(el("p", { class: "visually-hidden", "data-fx-live": "true", "aria-live": "polite" }));
+  if (party && screen === "results") shell.append(renderParty());
   app.append(shell);
   app.append(lockButton());
 }
@@ -903,6 +1000,7 @@ function header() {
   return el("div", {}, [
     el("div", { class: "top" }, [
       el("p", { class: "eyebrow" }, roundLabel),
+      soundButton(),
       el("button", { type: "button", class: "text-button", onClick: goHome }, "All subjects"),
       el("p", { class: "count" }, `Question ${index + 1} of ${QUESTIONS.length}`),
     ]),
@@ -1006,27 +1104,88 @@ function typeDigit(key) {
   keypadButton?.querySelector(".digits")?.focus?.();
 }
 
+function motionOk() {
+  try {
+    return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return true;
+  }
+}
+
+function starBurst() {
+  return el("div", { class: "star-burst", "aria-hidden": "true" }, [0, 1, 2, 3, 4].map((n) => (
+    el("span", { style: `--n:${n}` }, "★")
+  )));
+}
+
+function showAnswerFx(kind) {
+  const card = document.querySelector(".card");
+  if (!card) return;
+  card.classList.add(kind === "right" ? "answer-right" : "answer-miss");
+  const banner = el("p", { class: "fx-banner" }, kind === "right" ? "Nice build!" : "Answer saved.");
+  const prompt = card.querySelector(".prompt");
+  if (prompt) prompt.after(banner);
+  else card.append(banner);
+  if (kind === "right") banner.append(starBurst());
+  const live = document.querySelector("[data-fx-live]");
+  if (live) live.textContent = banner.textContent;
+}
+
 function submitGraded(question, raw) {
+  if (fxTimer) return;
   const wasComplete = isComplete(state, QUESTIONS);
   const result = recordFirstAnswer(state, question, raw);
   if (!result.ok) return;
   state = result.state;
   saveState();
-  if (!result.duplicate && !wasComplete && isComplete(state, QUESTIONS)) {
+  const scored = question.kind !== "written" && question.kind !== "lesson";
+  const right = scored && !result.duplicate && result.value === question.answer;
+  const miss = scored && !result.duplicate && !right;
+  const finishNow = !result.duplicate && !wasComplete && isComplete(state, QUESTIONS);
+  if (finishNow) {
     const update = recordPracticeDay(loadPracticeDays(localStorage), localDateString(new Date()));
     if (update.added) {
       seedPracticeDays(localStorage, update.days);
       celebration = update;
+    } else {
+      celebration = null;
     }
-    screen = "results";
+  }
+  const advance = () => {
+    if (finishNow) {
+      playCue("party", localStorage);
+      party = true;
+      screen = "results";
+      render();
+      return;
+    }
+    if (!result.duplicate) {
+      index = Math.min(index + 1, QUESTIONS.length - 1);
+      if (isComplete(state, QUESTIONS)) screen = "results";
+    }
     render();
+  };
+  if (right) {
+    playCue("right", localStorage);
+    showAnswerFx("right");
+  } else if (miss) {
+    playCue("miss", localStorage);
+    showAnswerFx("miss");
+  } else if (finishNow) {
+    playCue("tap", localStorage);
+  }
+  const wait = !motionOk() || (!right && !miss) ? 0 : right ? 720 : 320;
+  if (wait === 0) {
+    advance();
     return;
   }
-  if (!result.duplicate) {
-    index = Math.min(index + 1, QUESTIONS.length - 1);
-    if (isComplete(state, QUESTIONS)) screen = "results";
-  }
-  render();
+  document.querySelectorAll("#app button").forEach((button) => { button.disabled = true; });
+  const stamp = ++fxStamp;
+  fxTimer = window.setTimeout(() => {
+    if (stamp !== fxStamp) return;
+    fxTimer = 0;
+    advance();
+  }, wait);
 }
 
 function goForward() {
@@ -1055,8 +1214,13 @@ function renderResults() {
     : el("p", {}, "There are no missed scored answers.");
   const written = QUESTIONS.filter((question) => question.kind === "written");
   return el("section", { class: "card", "data-screen": "results", "data-round": setId }, [
-    el("p", { class: "eyebrow" }, `${roundLabel} finished`),
-    el("h1", {}, `${score.correct} of ${score.total}`),
+    el("div", { class: "results-hero" }, [
+      mascot("cheer"),
+      el("div", {}, [
+        el("p", { class: "eyebrow" }, `${roundLabel} finished`),
+        el("h1", {}, `${score.correct} of ${score.total}`),
+      ]),
+    ]),
     el("p", { class: "lede", "data-score": `${score.correct}/${score.total}` }, score.writtenTotal ? `Scored answers, out of ${score.total}. Written sentences do not change this number.` : `Scored answers, out of ${score.total}.`),
     el("div", { class: "stack" }, [
       el("button", { class: "primary", type: "button", onClick: startPractice }, "Practice these questions"),
@@ -1124,7 +1288,7 @@ function renderPractice() {
     el("p", { class: "prompt" }, question.prompt),
     figureFor(question),
     practiceControls(question, picked, Boolean(feedback)),
-    feedback ? el("div", { class: "explain", "data-practice-result": feedback.written ? "example" : feedback.correct ? "right" : "wrong" }, practiceFeedback(question, feedback)) : "",
+    feedback ? practiceResult(question, feedback) : "",
     el("div", { class: "row" }, [
       el("button", { class: "secondary", type: "button", onClick: () => { screen = "results"; render(); } }, "Back to score"),
       feedback
@@ -1132,6 +1296,16 @@ function renderPractice() {
         : el("button", { class: "primary", type: "button", "data-submit": "true", disabled: canonical(question, picked) ? null : "true", onClick: () => gradePractice(question) }, "Check practice"),
     ]),
   ]);
+}
+
+function practiceResult(question, feedback) {
+  const bits = practiceFeedback(question, feedback);
+  if (!feedback.written && feedback.correct) bits.push(starBurst());
+  const tone = feedback.written ? "" : feedback.correct ? " answer-right" : " answer-miss";
+  return el("div", {
+    class: `explain${tone}`,
+    "data-practice-result": feedback.written ? "example" : feedback.correct ? "right" : "wrong",
+  }, bits);
 }
 
 function practiceFeedback(question, feedback) {
@@ -1186,6 +1360,8 @@ function gradePractice(question) {
   const result = checkPractice(question, raw);
   if (!result.ok) return;
   practice.feedback = result;
+  if (!result.written && result.correct) playCue("right", localStorage);
+  else if (!result.written) playCue("miss", localStorage);
   render();
 }
 
@@ -1213,6 +1389,38 @@ function svgEl(name, attrs = {}) {
   const node = document.createElementNS(svgNs, name);
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
   return node;
+}
+
+function mascot(mood) {
+  const svg = svgEl("svg", { viewBox: "0 0 120 156", class: "mascot", "aria-hidden": "true", focusable: "false" });
+  const add = (name, attrs) => svg.append(svgEl(name, attrs));
+  const armUp = mood === "hop" || mood === "cheer";
+  add("path", { d: "M32 82 L16 132 L60 118 L104 132 L88 82 Z", fill: "#243056" });
+  add("rect", { x: 38, y: 116, width: 18, height: 26, rx: 4, fill: "#1565c0" });
+  add("rect", { x: 64, y: 116, width: 18, height: 26, rx: 4, fill: "#1565c0" });
+  add("rect", { x: 34, y: 138, width: 24, height: 10, rx: 3, fill: "#1a1a1a" });
+  add("rect", { x: 62, y: 138, width: 24, height: 10, rx: 3, fill: "#1a1a1a" });
+  add("rect", { x: 34, y: 74, width: 52, height: 46, rx: 6, fill: "#c62828" });
+  add("circle", { cx: 50, cy: 88, r: 5, fill: "#ffd7d4", stroke: "#8e1616", "stroke-width": 1.5 });
+  add("circle", { cx: 70, cy: 88, r: 5, fill: "#ffd7d4", stroke: "#8e1616", "stroke-width": 1.5 });
+  add("polygon", { points: "60,98 63,106 72,106 65,111 68,120 60,114 52,120 55,111 48,106 57,106", fill: "#f5c400" });
+  add("rect", { x: 16, y: 80, width: 16, height: 34, rx: 4, fill: "#f0b8a0" });
+  add("rect", { x: 16, y: 108, width: 16, height: 12, rx: 3, fill: "#f0b8a0" });
+  if (armUp) {
+    add("rect", { x: 90, y: 40, width: 14, height: 40, rx: 4, fill: "#f0b8a0" });
+    add("rect", { x: 88, y: 30, width: 16, height: 14, rx: 3, fill: "#f0b8a0" });
+  } else {
+    add("rect", { x: 88, y: 80, width: 16, height: 34, rx: 4, fill: "#f0b8a0" });
+    add("rect", { x: 88, y: 108, width: 16, height: 12, rx: 3, fill: "#f0b8a0" });
+  }
+  add("rect", { x: 34, y: 24, width: 52, height: 46, rx: 8, fill: "#8fd4f8", stroke: "#1a1a1a", "stroke-width": 2 });
+  add("rect", { x: 36, y: 12, width: 12, height: 14, rx: 2, fill: "#d5dbe6" });
+  add("rect", { x: 54, y: 8, width: 12, height: 18, rx: 2, fill: "#eef2f8" });
+  add("rect", { x: 72, y: 12, width: 12, height: 14, rx: 2, fill: "#d5dbe6" });
+  add("rect", { x: 46, y: 38, width: 8, height: 10, rx: 2, fill: "#1a1a1a" });
+  add("rect", { x: 66, y: 38, width: 8, height: 10, rx: 2, fill: "#1a1a1a" });
+  add("path", { d: "M48 56 Q60 66 72 56", fill: "none", stroke: "#1a1a1a", "stroke-width": 2.5, "stroke-linecap": "round" });
+  return el("div", { class: `mascot-wrap${mood === "hop" ? " mascot-cheer" : ""}` }, [svg]);
 }
 
 function drawFigure(question) {
