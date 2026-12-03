@@ -102,11 +102,13 @@ import {
   saveGym,
   trackState,
   wordCounts,
-} from "./gym.js?v=study13";
+} from "./gym.js?v=study16";
 import { WORDS, blanked, wordQuestion } from "./words.js?v=study13";
 import { READ_PASSAGES } from "./reading-gym.js?v=study13";
 import { KINGDOM_COLS, KINGDOM_ROWS, kingdomFor, newPieces } from "./kingdom.js?v=study13";
-import { badgesFor, earnedIds, newBadges } from "./badges.js?v=study13";
+import { badgesFor, earnedIds, newBadges } from "./badges.js?v=study16";
+import { PICTURES, isPictureComplete, loadDino, withDinoDone } from "./dino-color.js?v=study16";
+import { dinoTapButton, readDinoTapFill, renderDinoStage, writeDinoTapFill } from "./dino-play.js?v=study16";
 import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study13";
 import { PASSAGE_SETS } from "./passages.js?v=study13";
 import {
@@ -178,6 +180,8 @@ let streakSeeded = false;
 let gymData = loadGym(localStorage);
 let gym = null;
 let sprint = null;
+let dinoId = "";
+let dinoBadgeBefore = [];
 let fxTimer = 0;
 let fxStamp = 0;
 const account = {
@@ -379,6 +383,15 @@ function renderHome() {
         name: "Math",
         note: "Rounds 1 to 4",
         onClick: () => { screen = "math"; render(); },
+      }),
+      tile({
+        attrs: { "data-dino": "menu" },
+        tone: "orange",
+        art: brickBuild("dino"),
+        kicker: "Color by number",
+        name: "Dino Color-by-Number",
+        note: dinoMenuNote(),
+        onClick: () => { screen = "dino"; render(); },
       }),
       tile({
         attrs: { "data-subject": "reading" },
@@ -856,6 +869,7 @@ function badgeContext() {
     bossWins: gymData.boss.wins,
     passagesRead: readCounts(gymData, READ_PASSAGES).done,
     passagesTotal: READ_PASSAGES.length,
+    dinoIds: gymData.dinos?.done || [],
   };
 }
 
@@ -871,6 +885,11 @@ const BADGE_ART = {
   book: ["gggg.gggg", "gwwwgwwwg", "gwwwgwwwg", "gwwwgwwwg", "ggggggggg"],
   bolt: ["...yyy", "..yyy.", ".yyy..", "yyyyyy", "..yyy.", ".yyy..", "yyy...", "yy...."],
   crown: ["y...y...y", "yy.yyy.yy", "yyyyyyyyy", "yryybyyry", "yyyyyyyyy"],
+  egg: ["..yyyy..", ".yyyyyy.", "yywwwwyy", "yywwwwyy", ".yyyyyy.", "..yyyy.."],
+  plate: ["...rr...", "..rrrr..", ".rrrrrr.", "rrrrrrrr", ".rrrrrr.", "..rrrr.."],
+  wave: ["g.....g.", "gg.gg.gg", ".gggggg.", "..gggg..", ".gg..gg.", "gg....gg"],
+  horn: ["r..r..r", "rr.rr.rr", ".rrrrrr.", "..rrrr..", "..gggg..", "..gggg.."],
+  armor: [".p.p.p.", "ppppppp", ".rrrrrr.", "rrrrrrrr", ".rrrrrr.", "rrrrrrrr"],
 };
 
 // A badge is a brick with a picture window. A locked badge is a grey brick
@@ -1246,6 +1265,7 @@ const BUILDS = {
   book: ["bbbb.bbbb", "bwwwbwwwb", "bwwwbwwwb", "bwwwbwwwb", "bbbbbbbbb"],
   star: ["...y...", "..yyy..", "yyyyyyy", ".yyyyy.", ".yy.yy."],
   dragon: [".....gg.", "....gggo", "g..ggg..", "gggggg..", ".g..g..."],
+  dino: ["..ggg..", ".ggggg.", "ggggggg", ".g.r.g.", "g.....g"],
 };
 
 function brickBuild(kind) {
@@ -1320,12 +1340,96 @@ function soundButton() {
   }, on ? "🔊" : "🔇");
 }
 
+function dinoMenuNote() {
+  const done = gymData.dinos?.done?.length || 0;
+  if (done >= PICTURES.length) return "All 5 colored";
+  if (!done) return "5 pictures. Brush the bricks.";
+  return `${done} of 5 colored`;
+}
+
+function syncDinoCompletions() {
+  const progress = loadDino(localStorage);
+  let next = gymData;
+  let changed = false;
+  for (const picture of PICTURES) {
+    if (next.dinos.done.includes(picture.id)) continue;
+    if (!isPictureComplete(progress, picture)) continue;
+    next = withDinoDone(next, picture.id);
+    changed = true;
+  }
+  if (!changed) return;
+  gymData = next;
+  saveGym(localStorage, gymData);
+  window.setTimeout(() => backupNow(true), 0);
+}
+
+function renderDinoMenu() {
+  syncDinoCompletions();
+  const done = new Set(gymData.dinos.done);
+  const tones = ["yellow", "green", "orange", "blue", "purple"];
+  return el("section", { class: "card", "data-screen": "dino" }, [
+    el("p", { class: "eyebrow" }, "Math"),
+    el("h1", {}, "Dino Color-by-Number"),
+    el("p", {}, "Tap a brick, pick the crayon for that product, then brush the brick in."),
+    dinoTapButton(readDinoTapFill(), () => {
+      writeDinoTapFill(!readDinoTapFill());
+      render();
+    }),
+    el("div", { class: "cards two" }, PICTURES.map((picture, index) => tile({
+      attrs: { "data-dino-id": picture.id },
+      tone: tones[index],
+      art: symbolBrick(String(index + 1), tones[index]),
+      kicker: done.has(picture.id) ? "Colored" : picture.level,
+      name: picture.name,
+      note: done.has(picture.id) ? "Sticker earned" : picture.tease,
+      onClick: () => { dinoId = picture.id; screen = "dinoplay"; render(); },
+    }))),
+    el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "secondary", onClick: () => { screen = "math"; render(); } }, "Math towers"),
+      el("button", { type: "button", class: "secondary", onClick: goHome }, "All subjects"),
+    ]),
+  ]);
+}
+
+function renderDinoPlayScreen() {
+  syncDinoCompletions();
+  return renderDinoStage({
+    pictureId: dinoId,
+    doneIds: gymData.dinos.done.slice(),
+    tapToFill: readDinoTapFill(),
+    onToggleTap: () => {
+      writeDinoTapFill(!readDinoTapFill());
+      render();
+    },
+    onBack: () => { screen = "dino"; render(); },
+    onHome: goHome,
+    onDone: (pictureId) => {
+      dinoBadgeBefore = earnedIds(badgeContext());
+      gymData = withDinoDone(gymData, pictureId);
+      saveGym(localStorage, gymData);
+      window.setTimeout(() => backupNow(true), 0);
+    },
+    refresh: () => render(),
+    badgeNote: () => newBadgeNote(dinoBadgeBefore),
+  });
+}
+
 function renderMath() {
   return el("section", { class: "card", "data-screen": "math" }, [
     el("p", { class: "eyebrow" }, "Math"),
     el("h1", {}, "Choose a tower"),
     el("p", {}, "Older rounds stay saved. Starting a new one does not erase them."),
-    el("div", { class: "cards two" }, [SETS.r1, SETS.r2, SETS.r3, SETS.r4].map((set, index) => el("div", { class: "set-area", "data-set-area": set.id }, [
+    el("div", { class: "cards two" }, [
+      tile({
+        attrs: { "data-dino": "menu" },
+        tone: "orange",
+        art: brickBuild("dino"),
+        kicker: "Color by number",
+        name: "Dino Color-by-Number",
+        note: dinoMenuNote(),
+        onClick: () => { screen = "dino"; render(); },
+      }),
+      ...[SETS.r1, SETS.r2, SETS.r3, SETS.r4].map((set, index) => el("div", { class: "set-area", "data-set-area": set.id }, [
       tile({
         attrs: { "data-round-id": set.id },
         tone: ROUND_LOOK[set.id].tone,
@@ -1336,7 +1440,7 @@ function renderMath() {
         onClick: () => openSet(set),
       }),
       learnItButton(set, "math"),
-    ]))),
+    ]))]),
     el("div", { class: "stack" }, [
       el("button", { type: "button", class: "secondary", onClick: goHome }, "All subjects"),
     ]),
@@ -2089,7 +2193,7 @@ function el(tag, attrs = {}, children = []) {
 }
 
 function render() {
-  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent"].includes(screen);
+  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay"].includes(screen);
   if ((screen === "gym" || screen === "gymdone") && !gym) screen = "home";
   if ((screen === "sprint" || screen === "sprintdone") && !sprint) screen = "home";
   document.title = plain ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
@@ -2104,6 +2208,8 @@ function render() {
   const shell = el("main", { class: "shell" });
   if (screen === "home") shell.append(renderHome());
   else if (screen === "math") shell.append(renderMath());
+  else if (screen === "dino") shell.append(renderDinoMenu());
+  else if (screen === "dinoplay") shell.append(renderDinoPlayScreen());
   else if (screen === "reading") shell.append(renderReadingList());
   else if (screen === "gymhome") shell.append(renderGymHome());
   else if (screen === "gym") shell.append(renderGym());

@@ -6,6 +6,8 @@ A study site for a third grader who is ahead in math and reading. It has two hal
 
 **Quizzes** are the fixed sets: Math Rounds 1 to 4, four Reading passages, and Vocabulary. These work like a test. Scored answers and written sentences stay apart, the first submitted answer is the one that counts, and the score is shown at the end.
 
+**Dino Color-by-Number** is a math activity on the home screen and in Math. Five original brick dinosaurs are colored by multiplication facts. A finished picture is saved on this iPad, and it is included in the Brain Gym backup when a parent is signed in.
+
 Everything stays in this device's local storage. A parent can optionally sign in and save a child's first name. Quiz scores are never uploaded. If the parent is signed in and has picked a child's name, a copy of the Brain Gym progress (stars, levels, word and reading tallies) is saved to that parent account as a backup. If nobody is signed in, or the iPad is offline, everything works the same way.
 
 ## Use it
@@ -24,7 +26,7 @@ At the end, the score and the missed questions are shown with explanations. **Pr
 - **Streak.** Finishing any Brain Gym session counts as practice for the day, the same as finishing a quiz. Before this, the streak could only grow by finishing a whole quiz, and there were six of those.
 - **Fact Sprint.** 60 seconds of mixed × and ÷ facts up to 12. A right answer moves on at once; a miss shows the fact and moves on. Every two right answers earn a star (15 at most per run). The best score is saved with the rest of the Brain Gym data in `g3-gym-v1`.
 - **My Kingdom.** Stars unlock 14 pieces of a brick kingdom on the home screen, from the Castle Gate at 10 stars to the Golden Sun at 1,600. The pieces and their star counts are in `assets/kingdom.js`.
-- **Badges.** 20 badges for streaks, stars, levels, words, Fact Sprint scores, and finishing the kingdom. They are worked out from saved numbers each time, so nothing extra is stored. The list is in `assets/badges.js`.
+- **Badges.** Badges for streaks, stars, levels, words, Fact Sprint scores, reading, the Dragon Boss, the kingdom, and each finished dinosaur picture. They are worked out from saved numbers each time, so nothing extra is stored. The list is in `assets/badges.js`.
 - **This week.** The parent page opens its Brain Gym section with the last 7 days: days practiced, questions, first-try rate, stars, a comparison with the 7 days before, and the weakest and strongest skill. Daily totals for the newest 70 practice days are kept inside `g3-gym-v1`. Days before this change have no totals, so the first week starts empty.
 - **Fix-it questions.** A missed Math Gym question comes back the next day as a new question on the same skill and level, marked "Fix-it". Up to two appear in a Daily Challenge or a Math Gym set. Right on the first try clears it. Missed again, it returns two days later.
 - **Reading Gym.** Short passages with four questions each, in three levels, in `assets/reading-gym.js`. The next unread passage comes first. When all are read, the one read longest ago comes back.
@@ -61,7 +63,7 @@ Then open `http://127.0.0.1:8765/`.
 
 The site is plain files in this repository (`index.html`, `manifest.json`, `sw.js`, and `assets/`, including the home-screen icons). Manifest and service-worker links are relative to the folder that contains those files, so the same copy works at the site root and under `/third-grade-math-quiz/`.
 
-Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v15`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
+Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v16`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
 
 ## Parent sign-in
 

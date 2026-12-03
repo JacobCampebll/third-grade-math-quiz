@@ -29,9 +29,18 @@ export const BADGES = [
   { id: "boss-1", art: "shield", tone: "g", label: "", name: "Dragon Tamer", how: "Beat the weekly Dragon Boss.", earned: (c) => c.bossWins >= 1 },
   { id: "boss-5", art: "shield", tone: "p", label: "5", name: "Dragon Master", how: "Beat the Dragon Boss 5 times.", earned: (c) => c.bossWins >= 5 },
   { id: "kingdom", art: "crown", tone: "p", label: "", name: "Ruler of the Realm", how: "Build every piece of your kingdom.", earned: (c) => c.kingdomDone },
+  { id: "dino-hatch", art: "egg", tone: "y", label: "", name: "Hatchling Painter", how: "Color the Hatchlings picture.", earned: (c) => hasDino(c, "hatchlings") },
+  { id: "dino-stego", art: "plate", tone: "o", label: "", name: "Stego Painter", how: "Color the Stegosaurus picture.", earned: (c) => hasDino(c, "stego") },
+  { id: "dino-wave", art: "wave", tone: "g", label: "", name: "Waving Painter", how: "Color the waving dinosaur.", earned: (c) => hasDino(c, "waving") },
+  { id: "dino-tri", art: "horn", tone: "r", label: "", name: "Frill Painter", how: "Color the Triceratops picture.", earned: (c) => hasDino(c, "triceratops") },
+  { id: "dino-plated", art: "armor", tone: "p", label: "", name: "Armor Painter", how: "Color the plated dinosaur.", earned: (c) => hasDino(c, "plated") },
 ];
 
-const BLANK = { stars: 0, sessions: 0, sprintPlays: 0, dailyDone: false, bestStreak: 0, topLevel: 0, lowLevel: 0, wordsMastered: 0, wordsTotal: 0, sprintBest: 0, kingdomDone: false, passagesRead: 0, passagesTotal: 0, bossWins: 0 };
+function hasDino(context, id) {
+  return Array.isArray(context.dinoIds) && context.dinoIds.includes(id);
+}
+
+const BLANK = { stars: 0, sessions: 0, sprintPlays: 0, dailyDone: false, bestStreak: 0, topLevel: 0, lowLevel: 0, wordsMastered: 0, wordsTotal: 0, sprintBest: 0, kingdomDone: false, passagesRead: 0, passagesTotal: 0, bossWins: 0, dinoIds: [] };
 
 export function badgesFor(context) {
   const c = { ...BLANK, ...context };
