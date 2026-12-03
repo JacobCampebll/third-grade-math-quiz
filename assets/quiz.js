@@ -155,8 +155,22 @@ import {
   saveBiblePick,
   startBibleRun,
   dealBibleRun,
-} from "./bible.js?v=study20";
-import { cueBible, renderBibleCard, renderBibleMenu } from "./bible-play.js?v=study20";
+} from "./bible.js?v=study21";
+import { cueBible, renderBibleCard, renderBibleMenu } from "./bible-play.js?v=study21";
+import {
+  SCIENCE_DECK,
+  dealScienceRun,
+  gradeScienceCard,
+  gradeScienceOrder,
+  loadScience,
+  rememberScience,
+  requeueScience,
+  saveScience,
+  saveSciencePick,
+  scienceCardById,
+  scienceMasteredCount,
+  startScienceRun,
+} from "./science.js?v=study21";
 import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study13";
 import { PASSAGE_SETS } from "./passages.js?v=study13";
 import {
@@ -235,6 +249,7 @@ let colorId = "";
 let colorBadgeBefore = [];
 let flashRun = null;
 let bibleRun = null;
+let scienceRun = null;
 let fxTimer = 0;
 let fxStamp = 0;
 const account = {
@@ -373,6 +388,19 @@ function renderHome() {
         name: "Bible",
         note: bibleMenuNote(),
         onClick: () => { screen = "bible"; render(); },
+      }),
+    ]),
+    el("h2", {}, "Science"),
+    el("p", { class: "section-note" }, "Friday, December 4, 2026 (tomorrow)"),
+    el("div", { class: "cards" }, [
+      tile({
+        attrs: { "data-science": "menu" },
+        tone: "green",
+        art: brickBuild("plant"),
+        kicker: "Study deck",
+        name: "Science",
+        note: scienceMenuNote(),
+        onClick: () => { screen = "science"; render(); },
       }),
     ]),
     tile({
@@ -1366,6 +1394,7 @@ const BUILDS = {
   ornament: ["..r.r..", ".rrrrr.", "rrrrrrr", ".rrrrr.", "..rrr.."],
   cards: ["yyyyyyy", "ywwwwwy", "ywwwwwy", "ywwwwwy", "yyyyyyy"],
   bush: ["..oyyo..", ".oyyyyo.", "..gggg..", ".gggggg.", "gggggggg", "..nnnn.."],
+  plant: ["..y.y..", ".gyyyg.", "..ggg..", "...g...", "...n...", "..nnn.."],
 };
 
 function brickBuild(kind) {
@@ -1851,6 +1880,119 @@ function renderBiblePlayScreen() {
       render();
     },
     onBack: () => { bibleRun = null; screen = "bible"; render(); },
+    onHome: goHome,
+  });
+}
+
+const SCIENCE_PLAY = {
+  subject: "Science",
+  mark: "SCIENCE",
+  cardNoun: "Science Card",
+  doneLabel: "Science",
+  prefix: "science",
+  screen: "science",
+  playScreen: "scienceplay",
+  tone: "green",
+  datePlaceholder: true,
+};
+
+function scienceMenuNote() {
+  const mastered = scienceMasteredCount(loadScience(localStorage));
+  if (!mastered) return "30 cards";
+  return `${mastered} of 30 mastered`;
+}
+
+function renderScienceScreen() {
+  const saved = loadScience(localStorage);
+  return renderBibleMenu({
+    ...SCIENCE_PLAY,
+    deck: SCIENCE_DECK,
+    saved,
+    pick: saved.pick,
+    onOpen: () => {
+      scienceRun = startScienceRun(SCIENCE_DECK, loadScience(localStorage).pick);
+      screen = "scienceplay";
+      render();
+    },
+    onTogglePick: () => {
+      saveScience(localStorage, saveSciencePick(loadScience(localStorage), !loadScience(localStorage).pick));
+      render();
+    },
+    onHome: goHome,
+  });
+}
+
+function finishScienceAnswer(raw) {
+  if (!scienceRun || scienceRun.phase === "answer") return;
+  const deck = SCIENCE_DECK;
+  const card = scienceCardById(deck, scienceRun.current);
+  if (!card) return;
+  const result = scienceRun.mode === "order" ? gradeScienceOrder(card, scienceRun.built) : gradeScienceCard(card, raw);
+  if (result.kind === "empty") return;
+  const wasNew = !(loadScience(localStorage).decks[deck.id]?.mastered || []).includes(card.id);
+  if (result.ok) {
+    if (!scienceRun.missed.includes(card.id)) scienceRun.firstTry += 1;
+    if (!scienceRun.cleared.includes(card.id)) scienceRun.cleared.push(card.id);
+    scienceRun.queue = scienceRun.queue.filter((id) => id !== card.id);
+    const remembered = rememberScience(loadScience(localStorage), card.id, scienceRun.queue.length ? 0 : scienceRun.firstTry);
+    saveScience(localStorage, remembered.progress);
+    if (wasNew && remembered.star) awardFlashStar();
+    scienceRun.done = scienceRun.queue.length === 0;
+    if (scienceRun.done) {
+      const saved = rememberScience(loadScience(localStorage), card.id, scienceRun.firstTry);
+      saveScience(localStorage, saved.progress);
+    }
+  } else {
+    if (!scienceRun.missed.includes(card.id)) scienceRun.missed.push(card.id);
+    scienceRun.queue = requeueScience(scienceRun.queue, card.id);
+  }
+  scienceRun.picked = scienceRun.mode === "order" ? scienceRun.built.join(" ") : raw;
+  scienceRun.flipSeen = false;
+  scienceRun.fresh = false;
+  scienceRun.result = result;
+  scienceRun.phase = "answer";
+  cueBible(result, scienceRun.done);
+  render();
+}
+
+function renderSciencePlayScreen() {
+  if (!scienceRun) return renderScienceScreen();
+  const deck = SCIENCE_DECK;
+  const card = scienceCardById(deck, scienceRun.current);
+  const saved = loadScience(localStorage);
+  return renderBibleCard({
+    ...SCIENCE_PLAY,
+    deck,
+    card,
+    run: scienceRun,
+    pick: saved.pick,
+    onTogglePick: () => {
+      const next = saveSciencePick(loadScience(localStorage), !saved.pick);
+      saveScience(localStorage, next);
+      if (scienceRun?.phase === "ask" && card) dealScienceRun(scienceRun, card, next.pick);
+      render();
+    },
+    onSubmit: () => finishScienceAnswer(scienceRun.draft),
+    onChoice: (choice) => finishScienceAnswer(choice),
+    onBool: (value) => finishScienceAnswer(value),
+    onOrderChange: () => render(),
+    onOrderSubmit: () => finishScienceAnswer(""),
+    onNext: () => {
+      if (!scienceRun || scienceRun.done) {
+        scienceRun = null;
+        screen = "science";
+        render();
+        return;
+      }
+      scienceRun.current = scienceRun.queue[0];
+      scienceRun.phase = "ask";
+      scienceRun.result = null;
+      scienceRun.flipSeen = false;
+      scienceRun.fresh = true;
+      dealScienceRun(scienceRun, scienceCardById(deck, scienceRun.current), loadScience(localStorage).pick);
+      render();
+    },
+    onBack: () => { scienceRun = null; screen = "science"; render(); },
     onHome: goHome,
   });
 }
@@ -2811,7 +2953,7 @@ function el(tag, attrs = {}, children = []) {
 }
 
 function render() {
-  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay", "colors", "colorpack", "colorplay", "flash", "flashplay", "bible", "bibleplay"].includes(screen);
+  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay", "colors", "colorpack", "colorplay", "flash", "flashplay", "bible", "bibleplay", "science", "scienceplay"].includes(screen);
   if ((screen === "gym" || screen === "gymdone") && !gym) screen = "home";
   if ((screen === "sprint" || screen === "sprintdone") && !sprint) screen = "home";
   document.title = plain ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
@@ -2826,6 +2968,9 @@ function render() {
   if (screen === "bibleplay" && bibleRun?.phase === "ask" && bibleRun.mode === "type") {
     window.setTimeout(() => document.querySelector("[data-bible-input]")?.focus(), 0);
   }
+  if (screen === "scienceplay" && scienceRun?.phase === "ask" && scienceRun.mode === "type") {
+    window.setTimeout(() => document.querySelector("[data-science-input]")?.focus(), 0);
+  }
   const shell = el("main", { class: "shell" });
   if (screen === "home") shell.append(renderHome());
   else if (screen === "math") shell.append(renderMath());
@@ -2838,6 +2983,8 @@ function render() {
   else if (screen === "flashplay") shell.append(renderFlashPlayScreen());
   else if (screen === "bible") shell.append(renderBibleScreen());
   else if (screen === "bibleplay") shell.append(renderBiblePlayScreen());
+  else if (screen === "science") shell.append(renderScienceScreen());
+  else if (screen === "scienceplay") shell.append(renderSciencePlayScreen());
   else if (screen === "reading") shell.append(renderReadingList());
   else if (screen === "gymhome") shell.append(renderGymHome());
   else if (screen === "gym") shell.append(renderGym());

@@ -125,16 +125,21 @@ export function startBibleRun(deck, pick, random = Math.random) {
 }
 
 export function blankBible() {
+  return blankStudy();
+}
+
+export function blankStudy() {
   return { decks: {}, pick: false };
 }
 
-export function sanitizeBible(raw) {
-  const ids = new Set(BIBLE_CARDS.map((card) => card.id));
+export function sanitizeStudy(raw, deck) {
+  const cards = Array.isArray(deck?.cards) ? deck.cards : [];
+  const ids = new Set(cards.map((card) => card.id));
   const decks = {};
   const source = raw && typeof raw === "object" ? raw.decks : null;
   if (source && typeof source === "object") {
     for (const [id, row] of Object.entries(source)) {
-      if (id !== BIBLE_DECK.id || !row || typeof row !== "object") continue;
+      if (id !== deck?.id || !row || typeof row !== "object") continue;
       const mastered = [];
       if (Array.isArray(row.mastered)) {
         for (const cardId of row.mastered) {
@@ -142,44 +147,72 @@ export function sanitizeBible(raw) {
           if (ids.has(numberId) && !mastered.includes(numberId)) mastered.push(numberId);
         }
       }
-      const best = Math.min(BIBLE_CARDS.length, Math.max(0, Math.floor(Number(row.best)) || 0));
+      const best = Math.min(cards.length, Math.max(0, Math.floor(Number(row.best)) || 0));
       decks[id] = { best, mastered };
     }
   }
   return { decks, pick: raw?.pick === true };
 }
 
-export function loadBible(storage) {
+export function sanitizeBible(raw) {
+  return sanitizeStudy(raw, BIBLE_DECK);
+}
+
+export function loadStudy(storage, key, deck) {
   try {
-    return sanitizeBible(JSON.parse(storage.getItem(BIBLE_KEY) || "null"));
+    return sanitizeStudy(JSON.parse(storage.getItem(key) || "null"), deck);
   } catch {
-    return blankBible();
+    return blankStudy();
   }
+}
+
+export function saveStudy(storage, key, deck, progress) {
+  storage.setItem(key, JSON.stringify(sanitizeStudy(progress, deck)));
+}
+
+export function loadBible(storage) {
+  return loadStudy(storage, BIBLE_KEY, BIBLE_DECK);
 }
 
 export function saveBible(storage, progress) {
-  storage.setItem(BIBLE_KEY, JSON.stringify(sanitizeBible(progress)));
+  saveStudy(storage, BIBLE_KEY, BIBLE_DECK, progress);
+}
+
+export function studyMasteredCount(progress, deckId) {
+  return progress?.decks?.[deckId]?.mastered.length || 0;
 }
 
 export function bibleMasteredCount(progress) {
-  return progress?.decks?.[BIBLE_DECK.id]?.mastered.length || 0;
+  return studyMasteredCount(progress, BIBLE_DECK.id);
 }
 
-export function rememberBible(progress, deckId, cardId, firstTry) {
-  const next = sanitizeBible(progress);
-  if (deckId !== BIBLE_DECK.id || !BIBLE_CARDS.some((card) => card.id === cardId)) {
+export function rememberStudy(progress, deck, cardId, firstTry) {
+  const next = sanitizeStudy(progress, deck);
+  const cards = Array.isArray(deck?.cards) ? deck.cards : [];
+  if (!cards.some((card) => card.id === cardId)) {
     return { progress: next, star: false };
   }
-  const row = next.decks[deckId] || { best: 0, mastered: [] };
+  const row = next.decks[deck.id] || { best: 0, mastered: [] };
   const star = !row.mastered.includes(cardId);
   const mastered = star ? row.mastered.concat(cardId) : row.mastered.slice();
   const best = Math.max(row.best, Math.max(0, Math.floor(Number(firstTry)) || 0));
-  next.decks[deckId] = { best, mastered };
+  next.decks[deck.id] = { best, mastered };
   return { progress: next, star };
 }
 
-export function saveBiblePick(progress, on) {
-  const next = sanitizeBible(progress);
+export function rememberBible(progress, deckId, cardId, firstTry) {
+  if (deckId !== BIBLE_DECK.id) {
+    return { progress: sanitizeBible(progress), star: false };
+  }
+  return rememberStudy(progress, BIBLE_DECK, cardId, firstTry);
+}
+
+export function saveStudyPick(progress, deck, on) {
+  const next = sanitizeStudy(progress, deck);
   next.pick = on === true;
   return next;
+}
+
+export function saveBiblePick(progress, on) {
+  return saveStudyPick(progress, BIBLE_DECK, on);
 }

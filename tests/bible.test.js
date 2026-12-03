@@ -125,7 +125,7 @@ test("order parts must match the stored order, and a missed card comes back late
   assert.deepEqual(again, [2, 3, 4, 1, 5]);
 });
 
-test("Bible is its own home section and the shell is g3-study-v20", () => {
+test("Bible is its own home section and the shell is g3-study-v21", () => {
   assert.match(quiz, /data-bible": "menu"/);
   assert.match(quiz, /Friday, December 4, 2026/);
   assert.match(play, /deck\.title/);
@@ -138,10 +138,10 @@ test("Bible is its own home section and the shell is g3-study-v20", () => {
   assert.match(play, /autocorrect/);
   assert.match(play, /data-bible-input/);
   assert.doesNotMatch(play, /flash-key/);
-  assert.match(worker, /g3-study-v20/);
+  assert.match(worker, /g3-study-v21/);
   assert.match(worker, /bible-quiz-data\.js/);
-  assert.match(worker, /bible\.js\?v=study20/);
-  assert.match(worker, /bible-play\.js\?v=study20/);
-  assert.match(worker, /quiz\.js\?v=study20/);
-  assert.match(worker, /styles\.css\?v=study20/);
+  assert.match(worker, /bible\.js\?v=study21/);
+  assert.match(worker, /bible-play\.js\?v=study21/);
+  assert.match(worker, /quiz\.js\?v=study21/);
+  assert.match(worker, /styles\.css\?v=study21/);
 });

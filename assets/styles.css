@@ -1295,6 +1295,7 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
   line-height: 1.35;
   font-weight: 700;
 }
+.bible-answer.is-long { font-size: 1.05rem; line-height: 1.3; }
 .bible-play .bible-stamp {
   position: static;
   display: block;
@@ -1339,7 +1340,7 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
   line-height: 1.3;
   text-align: left;
   color: #1b2a52;
-  touch-action: manipulation;
+  touch-action: none;
 }
 .bible-part.is-placed { background: #eef5ff; }
 .bible-play .flash-brick {
@@ -1350,4 +1351,6 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
   font-size: 1.15rem;
 }
 .bible-play .flash-brick[data-bool] { font-size: 1.8rem; min-height: 88px; }
+.bible-play .flash-bricks.is-stack { grid-template-columns: 1fr; }
 .bible-play .primary:disabled { opacity: 0.55; }
+.study-deck .subject-name { font-size: 1.15rem; line-height: 1.25; }

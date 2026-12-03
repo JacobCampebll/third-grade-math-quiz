@@ -1,7 +1,7 @@
 // Bible study cards. Same index-card flip as Flash Cards, with Bible answers.
 
 import { playCue } from "./fun.js?v=study13";
-import { cardPlace } from "./bible.js?v=study20";
+import { cardPlace } from "./bible.js?v=study21";
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
@@ -27,19 +27,31 @@ function starPop() {
   )));
 }
 
-function headerFor(card, front) {
-  if (!front) return ["ANSWER", "BIBLE"];
-  if (card.type === "true-false") return ["TRUE OR FALSE", "BIBLE"];
-  if (card.type === "order") return ["PUT IN ORDER", "BIBLE"];
-  if (card.type === "fill-in") return ["FILL IN THE BLANK", "BIBLE"];
-  return ["YOUR ANSWER", "BIBLE"];
+function studyCopy(hooks) {
+  return {
+    subject: hooks.subject || "Bible",
+    mark: hooks.mark || "BIBLE",
+    cardNoun: hooks.cardNoun || "Bible Card",
+    doneLabel: hooks.doneLabel || "Bible",
+    prefix: hooks.prefix || "bible",
+    screen: hooks.screen || "bible",
+    playScreen: hooks.playScreen || "bibleplay",
+  };
 }
 
-function indexFace(card, side, run, number, total) {
+function headerFor(card, front, mark) {
+  if (!front) return ["ANSWER", mark];
+  if (card.type === "true-false") return ["TRUE OR FALSE", mark];
+  if (card.type === "order") return ["PUT IN ORDER", mark];
+  if (card.type === "fill-in") return ["FILL IN THE BLANK", mark];
+  return ["YOUR ANSWER", mark];
+}
+
+function indexFace(card, side, run, number, total, copy) {
   const front = side === "front";
-  const [left, right] = headerFor(card, front);
+  const [left, right] = headerFor(card, front, copy.mark);
   const kids = [
-    el("div", { class: "flash-tab" }, `Bible Card ${number} of ${total}`),
+    el("div", { class: "flash-tab" }, `${copy.cardNoun} ${number} of ${total}`),
     el("div", { class: "flash-hdr" }, [el("span", {}, left), el("span", {}, right)]),
     el("div", { class: "flash-lines" }),
     el("div", { class: "flash-curl", "aria-hidden": "true" }),
@@ -51,20 +63,24 @@ function indexFace(card, side, run, number, total) {
   } else if (run.phase === "answer") {
     const ok = run.result?.ok;
     const shown = String(card.a);
+    const verdict = ok ? "Correct!" : (shown.length > 160 ? "Not quite" : `Not quite, it's ${shown}`);
     kids.push(el("div", { class: "flash-body bible-body" }, [
-      el("p", { class: "bible-answer" }, shown),
+      el("p", { class: shown.length > 160 ? "bible-answer is-long" : "bible-answer" }, shown),
       el("p", {
         class: ok ? "flash-stamp bible-stamp is-ok" : "flash-stamp bible-stamp is-no",
-        "data-bible-verdict": ok ? "right" : "wrong",
-      }, ok ? "Correct!" : `Not quite, it's ${shown}`),
+        [`data-${copy.prefix}-verdict`]: ok ? "right" : "wrong",
+        "data-bible-verdict": copy.prefix === "bible" ? (ok ? "right" : "wrong") : null,
+      }, verdict),
     ]));
     if (run.done) kids.push(el("p", { class: "flash-note" }, ["Deck complete!", starBurst()]));
   }
-  return el("div", { class: `flash-face ${front ? "front" : "back"}`, "data-bible-side": front ? "question" : "answer" }, kids);
+  return el("div", { class: `flash-face ${front ? "front" : "back"}`, [`data-${copy.prefix}-side`]: front ? "question" : "answer" }, kids);
 }
 
-function brickChoices(labels, picked, done, onChoice) {
-  return el("div", { class: done ? "flash-bricks is-done" : "flash-bricks", "data-bible-choices": "true" }, labels.map((choice, index) => el("button", {
+function brickChoices(labels, picked, done, onChoice, prefix) {
+  const stacked = labels.some((choice) => String(choice).length > 80);
+  const classes = `${done ? "flash-bricks is-done" : "flash-bricks"}${stacked ? " is-stack" : ""}`;
+  return el("div", { class: classes, [`data-${prefix}-choices`]: "true", "data-bible-choices": prefix === "bible" ? "true" : null }, labels.map((choice, index) => el("button", {
     type: "button",
     class: `flash-brick brick-${index % 4}${picked === choice ? " is-picked" : ""}`,
     "data-choice": choice,
@@ -82,12 +98,13 @@ function movePart(run, from, index, to) {
   (to === "bank" ? run.bank : run.built).push(text);
 }
 
-function wireDrag(node, payload, onDrop) {
+function wireDrag(node, payload, onDrop, prefix) {
   node.addEventListener("pointerdown", (event) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const startX = event.clientX;
     const startY = event.clientY;
     let moved = false;
+    node.setPointerCapture?.(event.pointerId);
     const move = (ev) => {
       if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) moved = true;
     };
@@ -98,8 +115,8 @@ function wireDrag(node, payload, onDrop) {
       if (!moved) return;
       node.dataset.suppress = "1";
       const hit = document.elementFromPoint(ev.clientX, ev.clientY);
-      const zone = hit?.closest?.("[data-bible-drop]");
-      if (zone) onDrop(payload, zone.getAttribute("data-bible-drop"));
+      const zone = hit?.closest?.(`[data-${prefix}-drop]`);
+      if (zone) onDrop(payload, zone.getAttribute(`data-${prefix}-drop`));
     };
     node.addEventListener("pointermove", move);
     node.addEventListener("pointerup", up);
@@ -107,9 +124,9 @@ function wireDrag(node, payload, onDrop) {
   });
 }
 
-function orderBoard(run, onChange, onSubmit) {
+function orderBoard(run, onChange, onSubmit, prefix) {
   const ready = run.built.length === (run.built.length + run.bank.length) && run.built.length > 0;
-  const built = el("div", { class: "bible-slots", "data-bible-drop": "built", "data-bible-order": "true" }, [
+  const built = el("div", { class: "bible-slots", [`data-${prefix}-drop`]: "built", [`data-${prefix}-order`]: "true" }, [
     el("p", { class: "bible-order-label" }, "Your order"),
     run.built.length
       ? ""
@@ -118,7 +135,7 @@ function orderBoard(run, onChange, onSubmit) {
       const button = el("button", {
         type: "button",
         class: "bible-part is-placed",
-        "data-bible-placed": String(index),
+        [`data-${prefix}-placed`]: String(index),
         onClick: () => {
           if (button.dataset.suppress === "1") {
             delete button.dataset.suppress;
@@ -133,17 +150,17 @@ function orderBoard(run, onChange, onSubmit) {
           movePart(run, payload.from, payload.index, "bank");
           onChange();
         }
-      });
+      }, prefix);
       return button;
     }),
   ]);
-  const bank = el("div", { class: "bible-bank", "data-bible-drop": "bank", "data-bible-bank": "true" }, [
+  const bank = el("div", { class: "bible-bank", [`data-${prefix}-drop`]: "bank", [`data-${prefix}-bank`]: "true" }, [
     el("p", { class: "bible-order-label" }, "Parts"),
     ...run.bank.map((part, index) => {
       const button = el("button", {
         type: "button",
         class: "bible-part",
-        "data-bible-part": part,
+        [`data-${prefix}-part`]: part,
         onClick: () => {
           if (button.dataset.suppress === "1") {
             delete button.dataset.suppress;
@@ -158,7 +175,7 @@ function orderBoard(run, onChange, onSubmit) {
           movePart(run, payload.from, payload.index, "built");
           onChange();
         }
-      });
+      }, prefix);
       return button;
     }),
   ]);
@@ -168,18 +185,19 @@ function orderBoard(run, onChange, onSubmit) {
     el("button", {
       type: "button",
       class: "primary",
-      "data-bible-submit": "order",
+      [`data-${prefix}-submit`]: "order",
       disabled: ready ? null : "true",
       onClick: onSubmit,
     }, "Check order"),
   ]);
 }
 
-function typeBox(run, onSubmit) {
+function typeBox(run, onSubmit, prefix) {
+  const inputId = `${prefix}-answer`;
   return el("div", { class: "bible-typebox" }, [
-    el("label", { class: "bible-order-label", for: "bible-answer" }, "Type your answer"),
+    el("label", { class: "bible-order-label", for: inputId }, "Type your answer"),
     el("input", {
-      id: "bible-answer",
+      id: inputId,
       class: "bible-type",
       type: "text",
       value: run.draft || "",
@@ -190,7 +208,9 @@ function typeBox(run, onSubmit) {
       enterkeyhint: "done",
       inputmode: "text",
       "aria-label": "Type your answer",
-      "data-bible-input": "true",
+      "data-study-input": "true",
+      "data-bible-input": prefix === "bible" ? "true" : null,
+      [`data-${prefix}-input`]: "true",
       onInput: (event) => { run.draft = event.target.value; },
       onKeydown: (event) => {
         if (event.key === "Enter") {
@@ -199,31 +219,32 @@ function typeBox(run, onSubmit) {
         }
       },
     }),
-    el("button", { type: "button", class: "primary", "data-bible-submit": "type", onClick: onSubmit }, "Check"),
+    el("button", { type: "button", class: "primary", [`data-${prefix}-submit`]: "type", onClick: onSubmit }, "Check"),
   ]);
 }
 
 export function renderBibleMenu(hooks) {
+  const copy = studyCopy(hooks);
   const deck = hooks.deck;
   const row = hooks.saved.decks[deck.id];
   const mastered = row?.mastered.length || 0;
-  return el("section", { class: "card", "data-screen": "bible" }, [
-    el("p", { class: "eyebrow" }, "Bible"),
+  return el("section", { class: "card", "data-screen": copy.screen }, [
+    el("p", { class: "eyebrow" }, copy.subject),
     el("h1", { class: "bible-title" }, deck.title),
-    el("p", { class: "lede" }, deck.when),
+    el("p", { class: "lede", "data-date-placeholder": hooks.datePlaceholder ? "true" : null }, deck.when),
     el("p", {}, "One card at a time. These are original practice questions."),
     el("button", {
       type: "button",
       class: hooks.pick ? "dino-tap is-on" : "dino-tap",
       "aria-pressed": hooks.pick ? "true" : "false",
-      "data-bible-pick": hooks.pick ? "on" : "off",
+      [`data-${copy.prefix}-pick`]: hooks.pick ? "on" : "off",
       onClick: hooks.onTogglePick,
     }, hooks.pick ? "Pick it: on" : "Pick it: off"),
     el("div", { class: "cards" }, [
       el("button", {
         type: "button",
-        class: "subject brick tone-purple bible-deck",
-        "data-bible-deck": deck.id,
+        class: `subject brick tone-${hooks.tone || "purple"} bible-deck study-deck`,
+        [`data-${copy.prefix}-deck`]: deck.id,
         onClick: hooks.onOpen,
       }, [
         el("span", { class: "tile-text" }, [
@@ -240,8 +261,9 @@ export function renderBibleMenu(hooks) {
 }
 
 export function renderBibleCard(hooks) {
+  const copy = studyCopy(hooks);
   const { deck, card, run } = hooks;
-  if (!deck || !card) return el("section", { class: "card", "data-screen": "bibleplay" }, [el("p", {}, "Pick the deck.")]);
+  if (!deck || !card) return el("section", { class: "card", "data-screen": copy.playScreen }, [el("p", {}, "Pick the deck.")]);
   const { number, total } = cardPlace(deck, card.id);
   const flipped = run.phase === "answer";
   const playFlip = flipped && !run.flipSeen;
@@ -255,16 +277,16 @@ export function renderBibleCard(hooks) {
   if (playFlip) cardClass += " is-animating";
   else if (flipped) cardClass += " is-settled";
   return el("section", {
-    class: "card flash-play bible-play",
-    "data-screen": "bibleplay",
-    "data-bible-deck": deck.id,
-    "data-bible-card": String(card.id),
-    "data-bible-phase": run.phase,
-    "data-bible-mode": run.mode,
+    class: "card flash-play bible-play study-play",
+    "data-screen": copy.playScreen,
+    [`data-${copy.prefix}-deck`]: deck.id,
+    [`data-${copy.prefix}-card`]: String(card.id),
+    [`data-${copy.prefix}-phase`]: run.phase,
+    [`data-${copy.prefix}-mode`]: run.mode,
   }, [
     el("div", { class: "top" }, [
       el("p", { class: "count" }, deck.title),
-      el("p", { class: "count", "data-bible-count": "true" }, `${number} of ${total}`),
+      el("p", { class: "count", [`data-${copy.prefix}-count`]: "true" }, `${number} of ${total}`),
     ]),
     el("div", {
       class: "track flash-progress",
@@ -272,33 +294,33 @@ export function renderBibleCard(hooks) {
       "aria-valuemin": "1",
       "aria-valuemax": String(total),
       "aria-valuenow": String(number),
-      "aria-label": `Bible Card ${number} of ${total}`,
+      "aria-label": `${copy.cardNoun} ${number} of ${total}`,
     }, [
       el("span", { style: `width:${Math.round((number / total) * 100)}%` }),
     ]),
     el("div", { class: "flash-scene bible-scene" }, [
       el("div", { class: playFlip ? "flash-shadow is-lift" : "flash-shadow" }),
       el("div", { class: cardClass }, [
-        indexFace(card, "front", run, number, total),
-        indexFace(card, "back", run, number, total),
+        indexFace(card, "front", run, number, total, copy),
+        indexFace(card, "back", run, number, total, copy),
         playFlip && run.result?.ok ? starPop() : "",
       ]),
     ]),
-    showChoices ? brickChoices(run.choices, run.picked, false, run.mode === "bool" ? hooks.onBool : hooks.onChoice) : "",
-    flipped && run.picked && (run.mode === "bool" || run.mode === "pick") ? brickChoices(run.choices, run.picked, true, () => {}) : "",
-    showType ? typeBox(run, hooks.onSubmit) : "",
-    showOrder ? orderBoard(run, hooks.onOrderChange, hooks.onOrderSubmit) : "",
+    showChoices ? brickChoices(run.choices, run.picked, false, run.mode === "bool" ? hooks.onBool : hooks.onChoice, copy.prefix) : "",
+    flipped && run.picked && (run.mode === "bool" || run.mode === "pick") ? brickChoices(run.choices, run.picked, true, () => {}, copy.prefix) : "",
+    showType ? typeBox(run, hooks.onSubmit, copy.prefix) : "",
+    showOrder ? orderBoard(run, hooks.onOrderChange, hooks.onOrderSubmit, copy.prefix) : "",
     flipped ? el("div", { class: "stack" }, [
-      el("button", { type: "button", class: "primary", "data-bible-next": "true", onClick: hooks.onNext }, run.done ? "Bible" : "Next card"),
+      el("button", { type: "button", class: "primary", [`data-${copy.prefix}-next`]: "true", onClick: hooks.onNext }, run.done ? copy.doneLabel : "Next card"),
     ]) : "",
     el("div", { class: "stack" }, [
       card.type !== "true-false" ? el("button", {
         type: "button",
         class: hooks.pick ? "dino-tap is-on" : "dino-tap",
-        "data-bible-pick": hooks.pick ? "on" : "off",
+        [`data-${copy.prefix}-pick`]: hooks.pick ? "on" : "off",
         onClick: hooks.onTogglePick,
       }, hooks.pick ? "Pick it: on" : "Pick it: off") : "",
-      el("button", { type: "button", class: "secondary", onClick: hooks.onBack }, "Bible"),
+      el("button", { type: "button", class: "secondary", onClick: hooks.onBack }, copy.doneLabel),
       el("button", { type: "button", class: "secondary", onClick: hooks.onHome }, "All subjects"),
     ]),
   ]);
