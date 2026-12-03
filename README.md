@@ -2,7 +2,7 @@
 
 A study site for a third grader who is ahead in math and reading. It has two halves.
 
-**Brain Gym** is practice that never runs out. Math questions are generated fresh each time in seven skills, each with six levels. Level 2 is about the middle of grade 3, and levels 4 to 6 are grade 4 and 5 work. Every answer is checked right away. A miss gets a hint and a second try, and then a worked explanation. Three first-try answers in a row move a skill up a level, and three slips move it back down. The Word Gym teaches 48 stretch words and brings each one back until it sticks. The Daily Challenge mixes 8 math questions and 2 words.
+**Brain Gym** is practice that never runs out. Math questions are generated fresh each time in nine skills, each with six levels. Level 2 is about the middle of grade 3, and levels 4 to 6 are grade 4 and 5 work. Every answer is checked right away. A miss gets a hint and a second try, and then a worked explanation. Three first-try answers in a row move a skill up a level, and three slips move it back down. The Word Gym teaches 96 stretch words and brings each one back until it sticks. The Daily Challenge mixes 8 math questions and 2 words.
 
 **Quizzes** are the fixed sets: Math Rounds 1 to 4, four Reading passages, and Vocabulary. These work like a test. Scored answers and written sentences stay apart, the first submitted answer is the one that counts, and the score is shown at the end.
 
@@ -22,6 +22,8 @@ At the end, the score and the missed questions are shown with explanations. **Pr
 
 - **Stars and ranks.** A first-try answer earns 3 stars and a second-try answer earns 1. Finishing the Daily Challenge adds 5 once a day. Stars add up to ranks, from Rookie to Galaxy Brain.
 - **Streak.** Finishing any Brain Gym session counts as practice for the day, the same as finishing a quiz. Before this, the streak could only grow by finishing a whole quiz, and there were six of those.
+- **Fact Sprint.** 60 seconds of mixed × and ÷ facts up to 12. A right answer moves on at once; a miss shows the fact and moves on. Every two right answers earn a star (15 at most per run). The best score is saved with the rest of the Brain Gym data in `g3-gym-v1`.
+- **My Kingdom.** Stars unlock 14 pieces of a brick kingdom on the home screen, from the Castle Gate at 10 stars to the Golden Sun at 1,600. The pieces and their star counts are in `assets/kingdom.js`.
 - **Math skills.** Multiplication, Division, Add & Subtract, Fractions & Decimals, Story Problems, Patterns & Puzzles, and Time, Shapes & Money. The generators are in `assets/gym-math.js`. To change what a level asks, edit that level's branch there. `tests/gym.test.js` builds hundreds of questions for every level and checks the arithmetic.
 - **Words.** The list is in `assets/words.js`. A new word is shown in a sentence and asks for its meaning. After two right answers the question flips and asks for the word from its meaning. Three first-try answers in a row count as mastered, and a miss sends the word back to the start. Words with the same part of speech are used as each other's wrong answers, so a new word should not mean nearly the same thing as one already on the list.
 - **Parent view.** The PIN-locked page lists each skill's level, what that level covers, the first-try rate, and the last day it was practiced, along with the word count.
