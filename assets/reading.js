@@ -15,6 +15,8 @@ The last idea in the park plan is simple: drink water and take breaks in the sha
 export const QUESTIONS = [
   {
     id: "rd1",
+    skill: "key_detail",
+    style: "passage_question",
     kind: "choice",
     prompt: "Part A. A helpful thing the sun does at the park is",
     choices: [
@@ -28,6 +30,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd2",
+    skill: "text_evidence",
+    style: "passage_question",
     kind: "choice",
     prompt: "Part B. Which sentence from the passage best supports the answer to Part A?",
     choices: [
@@ -41,6 +45,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd3",
+    skill: "sequence",
+    style: "passage_question",
     kind: "choice",
     prompt: "Which of these is mentioned last in the passage?",
     choices: [
@@ -54,6 +60,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd4",
+    skill: "main_idea_purpose",
+    style: "passage_question",
     kind: "choice",
     prompt: "The author wrote this passage to",
     choices: [
@@ -67,6 +75,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd5",
+    skill: "key_detail",
+    style: "passage_question",
     kind: "choice",
     prompt: "Which picture would go best with this passage?",
     choices: [
@@ -80,6 +90,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd6",
+    skill: "vocab_in_context",
+    style: "context_sentence",
     kind: "words",
     prompt: "Tap the two words that mean not good for you.",
     tokens: ["Sunshine", "can", "be", "pleasant", ",", "but", "too", "much", "sun", "can", "be", "harmful", "and", "unsafe", "."],
@@ -89,6 +101,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd7",
+    skill: "key_detail",
+    style: "passage_question",
     kind: "choice",
     prompt: "Why do many players choose light shirts and pants on hot days?",
     choices: [
@@ -102,6 +116,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd8",
+    skill: "key_detail",
+    style: "passage_question",
     kind: "choice",
     prompt: "What do helpers do when the sun is strong?",
     choices: [
@@ -115,6 +131,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd9",
+    skill: "key_detail",
+    style: "passage_question",
     kind: "choice",
     prompt: "Besides shade, what else does the wooden roof keep off the tables?",
     choices: [
@@ -128,6 +146,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd10",
+    skill: "key_detail",
+    style: "passage_question",
     kind: "choice",
     prompt: "Why do workers rub stain on the wood?",
     choices: [
@@ -141,6 +161,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd11",
+    skill: "key_detail",
+    style: "passage_question",
     kind: "choice",
     prompt: "Sunlight through the window feels good in which season?",
     choices: [
@@ -154,6 +176,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd12",
+    skill: "key_detail",
+    style: "passage_question",
     kind: "choice",
     prompt: "What can too much sun do to skin over many years?",
     choices: [
@@ -167,6 +191,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd13",
+    skill: "key_detail",
+    style: "passage_question",
     kind: "choice",
     prompt: "When do helpers pull the shades up?",
     choices: [
@@ -180,6 +206,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd14",
+    skill: "key_detail",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? The passage says the sun is always gentle.",
     answer: "false",
@@ -187,6 +215,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd15",
+    skill: "text_evidence",
+    style: "passage_question",
     kind: "choice",
     prompt: "Which sentence best supports the idea that the roof does more than one job?",
     choices: [
@@ -200,6 +230,8 @@ export const QUESTIONS = [
   },
   {
     id: "rd16",
+    skill: "key_detail",
+    style: "passage_question",
     kind: "choice",
     prompt: "Which of these is a way the passage says people stay safer in the sun?",
     choices: [
@@ -213,18 +245,24 @@ export const QUESTIONS = [
   },
   {
     id: "rdw1",
+    skill: "text_evidence",
+    style: "written_explain",
     kind: "written",
     prompt: "Write a sentence that tells one way people at the park stay safer in the sun, and how the passage shows it.",
     example: "People put on sunscreen before a long game so their skin is safer in the sun.",
   },
   {
     id: "rdw2",
+    skill: "main_idea_purpose",
+    style: "written_explain",
     kind: "written",
     prompt: "Write a sentence that tells why the author wrote this passage.",
     example: "The author wrote it to inform readers about weather and ways to stay safer.",
   },
   {
     id: "rdw3",
+    skill: "sequence",
+    style: "written_explain",
     kind: "written",
     prompt: "Write a sentence that tells what the park plan says to do last.",
     example: "The last idea is to drink water and take breaks in the shade.",

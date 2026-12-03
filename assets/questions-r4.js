@@ -1,6 +1,8 @@
 export const QUESTIONS = [
   {
     id: "r4lesson",
+    skill: "tenths_fraction_decimal",
+    style: "lesson",
     kind: "lesson",
     prompt: "Look at this. 4/10 and 0.4 are the same amount.",
     figure: "tenthsLesson",
@@ -9,6 +11,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q1",
+    skill: "tenths_fraction_decimal",
+    style: "shaded_tenths_strip",
     kind: "choice",
     prompt: "What decimal is the same as 4/10?",
     figure: "tenthsStrip",
@@ -26,6 +30,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q2",
+    skill: "tenths_fraction_decimal",
+    style: "symbol_conversion",
     kind: "choice",
     prompt: "0.7 is the same as which fraction?",
     choices: [
@@ -39,6 +45,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q3",
+    skill: "tenths_fraction_decimal",
+    style: "shaded_tenths_strip",
     kind: "choice",
     prompt: "This bar is split into 10 equal parts. What fraction is shaded?",
     figure: "tenthsStrip",
@@ -55,6 +63,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q4",
+    skill: "tenths_fraction_decimal",
+    style: "shaded_tenths_strip",
     kind: "choice",
     prompt: "This bar is split into 10 equal parts. What decimal is shaded?",
     figure: "tenthsStrip",
@@ -71,6 +81,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q5",
+    skill: "tenths_fraction_decimal",
+    style: "number_line",
     kind: "choice",
     prompt: "The number line is marked in tenths. What number is the dot on?",
     figure: "tenthsLine",
@@ -87,6 +99,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q6",
+    skill: "tenths_fraction_decimal",
+    style: "shaded_tenths_strip",
     kind: "choice",
     prompt: "What decimal is the same as 9/10?",
     figure: "tenthsStrip",
@@ -104,6 +118,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q7",
+    skill: "tenths_fraction_decimal",
+    style: "symbol_conversion",
     kind: "choice",
     prompt: "0.3 is the same as which fraction?",
     choices: [
@@ -117,6 +133,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q8",
+    skill: "tenths_fraction_decimal",
+    style: "word_problem",
     kind: "choice",
     prompt: "A pack has 10 crackers. Jackson eats 4 of them. What decimal shows how much of the pack he ate?",
     choices: [
@@ -130,6 +148,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q9",
+    skill: "tenths_fraction_decimal",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? 0.4 and 4/10 are the same amount.",
     figure: "tenthsLesson",
@@ -139,6 +159,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q10",
+    skill: "tenths_fraction_decimal",
+    style: "shaded_tenths_strip",
     kind: "choice",
     prompt: "This bar is split into 10 equal parts. What decimal is shaded?",
     figure: "tenthsStrip",
@@ -155,6 +177,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q11",
+    skill: "tenths_fraction_decimal",
+    style: "number_line",
     kind: "choice",
     prompt: "The number line is marked in tenths. What number is the dot on?",
     figure: "tenthsLine",
@@ -171,6 +195,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q12",
+    skill: "tenths_fraction_decimal",
+    style: "shaded_tenths_strip",
     kind: "choice",
     prompt: "What decimal is the same as 2/10?",
     figure: "tenthsStrip",
@@ -188,12 +214,16 @@ export const QUESTIONS = [
   },
   {
     id: "r4w1",
+    skill: "tenths_fraction_decimal",
+    style: "written_explain",
     kind: "written",
     prompt: "Look at 4/10 and 0.4. Write a sentence that tells whether they are the same amount and why.",
     example: "They are the same amount. 4/10 means four tenths, and 0.4 is also four tenths.",
   },
   {
     id: "r4q13",
+    skill: "factors",
+    style: "equation_choice",
     kind: "choice",
     prompt: "Which list shows all the factors of 28?",
     choices: [
@@ -207,12 +237,16 @@ export const QUESTIONS = [
   },
   {
     id: "r4w2",
+    skill: "factors",
+    style: "written_explain",
     kind: "written",
     prompt: "A student listed 20 + 8 and 10 + 18 as the factors of 28. Write a sentence that tells whether that is right and why.",
     example: "That is not right. Those are pairs that add to 28. The factors of 28 are the numbers that multiply to 28: 1, 2, 4, 7, 14, and 28.",
   },
   {
     id: "r4q14",
+    skill: "order_of_operations",
+    style: "equation_choice",
     kind: "choice",
     prompt: "Use the order of operations to solve 52 + 8 × (5 − 3) − 10 ÷ 2.",
     choices: [
@@ -226,6 +260,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q15",
+    skill: "fraction_of_a_whole",
+    style: "shaded_fraction",
     kind: "choice",
     prompt: "This rectangle is split into 8 equal parts, and half of it is shaded. What fraction is shaded?",
     figure: "eighths",
@@ -242,6 +278,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q16",
+    skill: "number_patterns",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "What is the next number in this pattern? 8, 11, 14, 17, ____",
     answer: "20",
@@ -249,12 +287,16 @@ export const QUESTIONS = [
   },
   {
     id: "r4w3",
+    skill: "number_patterns",
+    style: "written_explain",
     kind: "written",
     prompt: "Write a sentence that tells the rule for the pattern 7, 10, 13, 16 and the next number.",
     example: "The rule is add 3 each time, so the next number is 19.",
   },
   {
     id: "r4q17",
+    skill: "multi_digit_multiplication",
+    style: "equation_choice",
     kind: "choice",
     prompt: "What is 54 × 37?",
     choices: [
@@ -268,6 +310,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q18",
+    skill: "elapsed_time",
+    style: "word_problem",
     kind: "choice",
     prompt: "The clock shows 2:15. What time will it be in 50 minutes?",
     choices: [
@@ -281,6 +325,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q19",
+    skill: "rounding",
+    style: "equation_choice",
     kind: "choice",
     prompt: "Round 381,499 to the hundred thousands place.",
     choices: [
@@ -294,6 +340,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q20",
+    skill: "area",
+    style: "word_problem",
     kind: "numeric",
     prompt: "A rectangle is 16 feet long and 3 feet wide. What is the area in square feet?",
     answer: "48",
@@ -301,6 +349,8 @@ export const QUESTIONS = [
   },
   {
     id: "r4q21",
+    skill: "coordinates",
+    style: "coordinate_grid",
     kind: "choice",
     prompt: "What are the coordinates of point A?",
     figure: "coordGrid",
