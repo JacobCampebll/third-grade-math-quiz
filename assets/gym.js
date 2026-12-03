@@ -14,6 +14,24 @@ export const DAILY_WORDS = 2;
 export const MASTERED_BOX = 3;
 export const TOP_BOX = 4;
 export const KEEP_DAYS = 70;
+export const REVIEW_LIMIT = 30;
+export const BOSS_BONUS = 10;
+export const BOSS_QUESTIONS = 5;
+export const BOSS_NEED = 4;
+
+// Colors for the knight's plume, shield, and crest, and the stars that unlock each.
+export const KNIGHT_COLORS = [
+  { key: "r", name: "Red", stars: 0 },
+  { key: "b", name: "Blue", stars: 0 },
+  { key: "g", name: "Green", stars: 50 },
+  { key: "y", name: "Gold", stars: 150 },
+  { key: "p", name: "Purple", stars: 300 },
+  { key: "o", name: "Orange", stars: 500 },
+  { key: "t", name: "Teal", stars: 800 },
+  { key: "k", name: "Shadow", stars: 1200 },
+];
+export const KNIGHT_PARTS = ["plume", "shield", "crest"];
+export const KNIGHT_DEFAULT = { plume: "r", shield: "b", crest: "r" };
 
 export const RANKS = [
   { stars: 0, name: "Rookie", icon: "🌱" },
@@ -30,7 +48,7 @@ export const RANKS = [
 ];
 
 export function blankGym() {
-  return { tracks: {}, words: {}, stars: 0, sessions: 0, dailyDone: "", sprintBest: 0, sprintPlays: 0, days: {} };
+  return { tracks: {}, words: {}, stars: 0, sessions: 0, dailyDone: "", sprintBest: 0, sprintPlays: 0, days: {}, review: [], read: {}, spell: {}, boss: { week: "", won: false, wins: 0 }, knight: { ...KNIGHT_DEFAULT }, reward: null, sprintGhost: [] };
 }
 
 function wholeNumber(value, fallback = 0) {
@@ -78,11 +96,44 @@ export function sanitizeGym(raw) {
   gym.dailyDone = isDay(raw.dailyDone) ? raw.dailyDone : "";
   gym.sprintBest = wholeNumber(raw.sprintBest);
   gym.sprintPlays = wholeNumber(raw.sprintPlays);
+  if (Array.isArray(raw.review)) {
+    for (const item of raw.review.slice(-REVIEW_LIMIT)) {
+      if (!item || typeof item.track !== "string" || !isDay(item.due)) continue;
+      gym.review.push({ track: item.track, level: Math.min(MAX_LEVEL, Math.max(1, wholeNumber(item.level, START_LEVEL) || START_LEVEL)), due: item.due });
+    }
+  }
+  for (const key of ["read", "spell"]) {
+    if (!raw[key] || typeof raw[key] !== "object") continue;
+    for (const [id, row] of Object.entries(raw[key])) {
+      if (!row || typeof row !== "object") continue;
+      gym[key][id] = { right: wholeNumber(row.right), total: wholeNumber(row.total), last: isDay(row.last) ? row.last : "" };
+    }
+  }
+  if (raw.boss && typeof raw.boss === "object") {
+    gym.boss = { week: isDay(raw.boss.week) ? raw.boss.week : "", won: raw.boss.won === true, wins: wholeNumber(raw.boss.wins) };
+  }
+  if (raw.knight && typeof raw.knight === "object") {
+    for (const part of KNIGHT_PARTS) {
+      if (KNIGHT_COLORS.some((color) => color.key === raw.knight[part])) gym.knight[part] = raw.knight[part];
+    }
+  }
+  if (raw.reward && typeof raw.reward === "object" && typeof raw.reward.text === "string" && raw.reward.text.trim()) {
+    const start = wholeNumber(raw.reward.start);
+    gym.reward = { text: raw.reward.text.trim().slice(0, 40), start, target: Math.max(start + 1, wholeNumber(raw.reward.target)) };
+  }
+  if (Array.isArray(raw.sprintGhost)) {
+    gym.sprintGhost = raw.sprintGhost.map((value) => wholeNumber(value)).filter((value) => value <= 60).slice(0, 200).sort((a, b) => a - b);
+  }
   if (raw.days && typeof raw.days === "object") {
     const kept = Object.keys(raw.days).filter((day) => isDay(day) && raw.days[day] && typeof raw.days[day] === "object").sort().slice(-KEEP_DAYS);
     for (const day of kept) gym.days[day] = cleanDay(raw.days[day]);
   }
   return gym;
+}
+
+function shiftDay(day, by) {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, date + by)).toISOString().slice(0, 10);
 }
 
 function cleanDay(raw) {
@@ -129,8 +180,28 @@ export function starsFor(tries, solved) {
 }
 
 // tries is how many checks it took. solved is false when the answer had to be shown.
-export function recordAnswer(gym, trackId, { tries, solved }, today) {
+function sameReview(item, track, level) {
+  return item.track === track && item.level === level;
+}
+
+// A missed kind of question comes back a day later. Missing it again as a
+// review pushes it out two days. A first-try answer on a review clears it.
+function nextReview(gym, track, level, firstTry, today, isReview) {
+  const list = (gym.review || []).filter((item) => !sameReview(item, track, level));
+  if (firstTry) return isReview ? list : gym.review || [];
+  if (!isDay(today)) return gym.review || [];
+  list.push({ track, level, due: shiftDay(today, isReview ? 2 : 1) });
+  return list.slice(-REVIEW_LIMIT);
+}
+
+export function dueReviews(gym, today, trackId = "") {
+  if (!isDay(today)) return [];
+  return (gym.review || []).filter((item) => item.due <= today && (!trackId || item.track === trackId));
+}
+
+export function recordAnswer(gym, trackId, { tries, solved }, today, options = {}) {
   const before = trackState(gym, trackId);
+  const asked = options.level || before.level;
   const track = { ...before, total: before.total + 1, last: today };
   const firstTry = solved && tries <= 1;
   let change = "";
@@ -156,7 +227,7 @@ export function recordAnswer(gym, trackId, { tries, solved }, today) {
   track.best = Math.max(track.best, track.level);
   const stars = starsFor(tries, solved);
   return {
-    gym: { ...gym, tracks: { ...gym.tracks, [trackId]: track }, stars: gym.stars + stars, days: logDay(gym, today, { q: 1, right: firstTry ? 1 : 0, stars }) },
+    gym: { ...gym, tracks: { ...gym.tracks, [trackId]: track }, review: nextReview(gym, trackId, asked, firstTry, today, Boolean(options.review)), stars: gym.stars + stars, days: logDay(gym, today, { q: 1, right: firstTry ? 1 : 0, stars }) },
     stars,
     change,
     level: track.level,
@@ -198,11 +269,13 @@ export function finishSession(gym, { daily }, today) {
 }
 
 // Saves a finished Fact Sprint. stars is what the run earned.
-export function recordSprint(gym, score, stars, today = "") {
+export function recordSprint(gym, score, stars, today = "", times = []) {
   const best = Math.max(gym.sprintBest || 0, score);
+  const newBest = score > (gym.sprintBest || 0) && score > 0;
+  const ghost = newBest ? times.map((value) => wholeNumber(value)).filter((value) => value <= 60).sort((a, b) => a - b) : gym.sprintGhost || [];
   return {
-    gym: { ...gym, stars: gym.stars + stars, sprintBest: best, sprintPlays: (gym.sprintPlays || 0) + 1, days: logDay(gym, today, { sprints: 1, stars }) },
-    newBest: score > (gym.sprintBest || 0) && score > 0,
+    gym: { ...gym, stars: gym.stars + stars, sprintBest: best, sprintPlays: (gym.sprintPlays || 0) + 1, sprintGhost: ghost, days: logDay(gym, today, { sprints: 1, stars }) },
+    newBest,
     best,
   };
 }
@@ -237,7 +310,17 @@ function shuffled(list, rng) {
 
 // Eight math slots: every track once, plus the track that has had the least
 // practice a second time. Two word slots sit in the middle and near the end.
-export function planDaily(gym, trackIds, rng = Math.random) {
+export function planDaily(gym, trackIds, rng = Math.random, today = "") {
+  const plan = basicDaily(gym, trackIds, rng);
+  const due = dueReviews(gym, today).filter((item) => trackIds.includes(item.track)).slice(0, 2);
+  const mathSlots = plan.map((slot, index) => (slot.type === "math" ? index : -1)).filter((index) => index >= 0);
+  due.forEach((item, index) => {
+    plan[mathSlots[index]] = { type: "math", track: item.track, level: item.level, review: true };
+  });
+  return plan;
+}
+
+function basicDaily(gym, trackIds, rng) {
   const order = shuffled(trackIds, rng);
   const leastFirst = order.slice().sort((a, b) => trackState(gym, a).total - trackState(gym, b).total);
   const math = order.slice();
@@ -248,8 +331,13 @@ export function planDaily(gym, trackIds, rng = Math.random) {
   return plan;
 }
 
-export function planTrack(trackId, count = 8) {
-  return Array.from({ length: count }, () => ({ type: "math", track: trackId }));
+export function planTrack(trackId, count = 8, gym = null, today = "") {
+  const plan = Array.from({ length: count }, () => ({ type: "math", track: trackId }));
+  const due = gym ? dueReviews(gym, today, trackId).slice(0, 2) : [];
+  due.forEach((item, index) => {
+    plan[index] = { type: "math", track: trackId, level: item.level, review: true };
+  });
+  return plan;
 }
 
 export function planWords(count = 8) {
@@ -305,10 +393,6 @@ export function gymReport(gym, tracks) {
   });
 }
 
-function shiftDay(day, by) {
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, date + by)).toISOString().slice(0, 10);
-}
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -343,4 +427,127 @@ export function weekSummary(gym, today) {
 // Skills with enough answers to judge, weakest first.
 export function focusSkills(report, minimum = 6) {
   return report.filter((row) => row.total >= minimum).sort((left, right) => left.percent - right.percent);
+}
+
+// Reading Gym and spelling share one shape: right, total, and the last day.
+function tally(gym, key, id, { tries, solved }, today) {
+  const before = gym[key]?.[id] || { right: 0, total: 0, last: "" };
+  const firstTry = solved && tries <= 1;
+  const stars = starsFor(tries, solved);
+  return {
+    gym: {
+      ...gym,
+      [key]: { ...gym[key], [id]: { right: before.right + (firstTry ? 1 : 0), total: before.total + 1, last: isDay(today) ? today : before.last } },
+      stars: gym.stars + stars,
+      days: logDay(gym, today, { q: 1, right: firstTry ? 1 : 0, stars }),
+    },
+    stars,
+  };
+}
+
+export function recordRead(gym, passageId, outcome, today) {
+  return tally(gym, "read", passageId, outcome, today);
+}
+
+export function recordSpell(gym, word, outcome, today) {
+  return tally(gym, "spell", word, outcome, today);
+}
+
+// The next passage is the first one never read, in list order. After that,
+// the one read longest ago.
+export function nextPassage(gym, passages) {
+  const fresh = passages.find((passage) => !gym.read?.[passage.id]);
+  if (fresh) return fresh;
+  return passages.slice().sort((left, right) => (gym.read[left.id].last < gym.read[right.id].last ? -1 : gym.read[left.id].last > gym.read[right.id].last ? 1 : 0))[0] || null;
+}
+
+export function readCounts(gym, passages) {
+  return { done: passages.filter((passage) => gym.read?.[passage.id]).length, total: passages.length };
+}
+
+// Words to spell: ones already met in the Word Gym come first, and the ones
+// spelled right least often lead.
+export function spellWords(gym, bank, count = 6, rng = Math.random) {
+  const met = bank.filter((entry) => gym.words?.[entry.word]);
+  const pool = met.length >= count ? met : bank.slice(0, Math.max(count, met.length + count));
+  return shuffled(pool, rng)
+    .sort((left, right) => (gym.spell?.[left.word]?.right || 0) - (gym.spell?.[right.word]?.right || 0))
+    .slice(0, count);
+}
+
+// Weeks run Monday to Sunday and are named by their Monday.
+export function weekId(today) {
+  if (!isDay(today)) return "";
+  const [year, month, date] = today.split("-").map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, date)).getUTCDay();
+  return shiftDay(today, -((weekday + 6) % 7));
+}
+
+export function bossState(gym, today) {
+  const week = weekId(today);
+  const won = Boolean(week) && gym.boss?.week === week && gym.boss.won;
+  return { week, won, wins: gym.boss?.wins || 0 };
+}
+
+// Five questions from the three strongest skills, each one level above
+// where that skill is now.
+export function planBoss(gym, trackIds) {
+  const strongest = trackIds
+    .map((id, index) => ({ id, index, level: trackState(gym, id).level }))
+    .sort((left, right) => right.level - left.level || left.index - right.index)
+    .slice(0, 3);
+  return Array.from({ length: BOSS_QUESTIONS }, (_, index) => {
+    const pick = strongest[index % strongest.length];
+    return { type: "math", track: pick.id, level: Math.min(MAX_LEVEL, pick.level + 1), boss: true };
+  });
+}
+
+export function recordBoss(gym, solved, today) {
+  const week = weekId(today);
+  const already = bossState(gym, today).won;
+  const won = solved >= BOSS_NEED;
+  const firstWin = won && !already;
+  const bonus = firstWin ? BOSS_BONUS : 0;
+  return {
+    gym: {
+      ...gym,
+      stars: gym.stars + bonus,
+      boss: { week: won || already ? week : gym.boss?.week || "", won: won || already, wins: (gym.boss?.wins || 0) + (firstWin ? 1 : 0) },
+      days: logDay(gym, today, { stars: bonus }),
+    },
+    won,
+    firstWin,
+    bonus,
+  };
+}
+
+export function knightOptions(stars) {
+  return KNIGHT_COLORS.map((color) => ({ ...color, open: stars >= color.stars }));
+}
+
+export function setKnight(gym, part, key) {
+  const color = KNIGHT_COLORS.find((item) => item.key === key);
+  if (!KNIGHT_PARTS.includes(part) || !color || gym.stars < color.stars) return gym;
+  return { ...gym, knight: { ...KNIGHT_DEFAULT, ...gym.knight, [part]: key } };
+}
+
+// A reward a parent sets: so many more stars from now. An empty text clears it.
+export function setReward(gym, text, amount) {
+  const label = String(text || "").trim().slice(0, 40);
+  const more = Math.min(5000, wholeNumber(amount));
+  if (!label || more < 1) return { ...gym, reward: null };
+  return { ...gym, reward: { text: label, start: gym.stars, target: gym.stars + more } };
+}
+
+export function rewardProgress(gym) {
+  const reward = gym.reward;
+  if (!reward) return null;
+  const need = reward.target - reward.start;
+  const have = Math.min(need, Math.max(0, gym.stars - reward.start));
+  return { text: reward.text, have, need, done: have >= need, fraction: need ? have / need : 1 };
+}
+
+// How many answers the best sprint had by this many seconds in.
+export function ghostCount(ghost, elapsed) {
+  return (ghost || []).filter((time) => time <= elapsed).length;
 }

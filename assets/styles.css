@@ -891,3 +891,49 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
 .badge-name { font-weight: 900; font-size: 1.05rem; }
 .badge-how { font-size: 0.9rem; font-weight: 700; }
 .week-table { font-size: 1rem; }
+
+/* Knight colors */
+.knight-button { flex: none; padding: 0; border: 0; background: none; border-radius: 16px; }
+.knight-button:active { transform: translateY(2px); }
+.knight-stage { display: grid; place-items: center; margin: 4px 0 8px; }
+.knight-stage .mascot { width: 170px; }
+.swatch-row { margin-top: 14px; }
+.swatch-name { margin: 0 0 8px; font-weight: 900; }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch {
+  width: 60px;
+  height: 60px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--swatch);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.3), 0 5px 0 rgba(0, 0, 0, 0.25);
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #fff;
+}
+.swatch.picked { outline: 5px solid var(--ink); outline-offset: 3px; }
+.swatch.locked { background: #ddd7c9; color: var(--soft-ink); opacity: 1; box-shadow: inset 0 0 0 3px #cfc8b8; }
+
+/* Reward */
+.reward {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #efe7ff;
+  box-shadow: inset 0 0 0 3px #cdb6f5;
+}
+.reward p { margin: 0; }
+.reward-title { font-weight: 900; font-size: 1.15rem; }
+.reward-track { margin: 8px 0 6px; background: #d9c8f8; }
+.reward-track span { background: var(--purple); }
+.reward-count { font-size: 0.95rem; font-weight: 800; color: var(--purple-lip); }
+.reward.done { background: #fff3c9; box-shadow: inset 0 0 0 3px #f6d667; }
+
+/* Spelling, hint pictures, ghost */
+.spell { display: grid; gap: 12px; }
+.spell-input { font-size: 1.8rem; font-weight: 800; text-align: center; letter-spacing: 0.06em; margin-top: 0; }
+.spell-hear { min-height: 60px; }
+.hint-figure { margin: 10px 0 0; text-align: center; }
+.hint-figure figcaption { margin-top: 6px; font-size: 1rem; font-weight: 700; }
+.hint-array { width: 100%; }
+.sprint-ghost { margin: 4px 0 0; text-align: center; font-weight: 800; color: var(--soft-ink); }

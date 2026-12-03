@@ -236,6 +236,22 @@ export function deleteProfile(client, id) {
   return client.from(PROFILE_TABLE).delete().eq("id", id);
 }
 
+export const BACKUP_TABLE = "gym_backups";
+
+// Saves one copy of the Brain Gym progress for a child profile, replacing the last copy.
+export function saveBackup(client, profileId, data, now = new Date().toISOString()) {
+  if (!client || !profileId || !data || typeof data !== "object") return Promise.resolve({ data: null, error: { message: "nothing to back up" } });
+  return client.from(BACKUP_TABLE)
+    .upsert({ profile_id: profileId, data, updated_at: now }, { onConflict: "profile_id" })
+    .select("updated_at")
+    .single();
+}
+
+export function fetchBackup(client, profileId) {
+  if (!client || !profileId) return Promise.resolve({ data: null, error: { message: "no profile" } });
+  return client.from(BACKUP_TABLE).select("data, updated_at").eq("profile_id", profileId).maybeSingle();
+}
+
 export function signOutLocal(client) {
   return client.auth.signOut({ scope: "local" });
 }

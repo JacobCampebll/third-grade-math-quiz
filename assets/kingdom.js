@@ -22,14 +22,27 @@ export const PIECES = [
   { id: "sun", name: "Golden Sun", stars: 1600, x: 52, lift: 17, layer: 0, rows: [".yy.", "yyyy", "yyyy", ".yy."] },
 ];
 
-export function kingdomFor(stars) {
+// Trophies for beating the weekly boss. wins is how many wins unlock each one.
+export const TROPHIES = [
+  { id: "banner", name: "Victory Banner", wins: 1, x: 14, lift: 0, layer: 2, rows: ["kpp", "kpp", "k..", "k..", "k..", "k.."] },
+  { id: "balloon", name: "Hot-Air Balloon", wins: 2, x: 36, lift: 13, layer: 0, rows: [".rr.", "ryyr", "ryyr", ".rr.", "....", ".nn."] },
+  { id: "rainbow", name: "Rainbow", wins: 3, x: 2, lift: 13, layer: 0, rows: ["..rrrr..", ".roooor.", "roy..yor", "ro....or"] },
+  { id: "comet", name: "Comet", wins: 4, x: 20, lift: 17, layer: 0, rows: ["...yy", "yyyyy", "...yy"] },
+  { id: "gold-dragon", name: "Golden Dragon", wins: 5, x: 42, lift: 12, layer: 0, rows: ["y....yy.", ".yy.yyyo", "..yyyy..", "...yy..."] },
+];
+
+export function kingdomFor(stars, wins = 0) {
   const count = Math.max(0, Math.floor(Number(stars)) || 0);
-  const built = PIECES.filter((piece) => count >= piece.stars);
+  const won = Math.max(0, Math.floor(Number(wins)) || 0);
+  const built = [...PIECES.filter((piece) => count >= piece.stars), ...TROPHIES.filter((piece) => won >= piece.wins)];
   const next = PIECES.find((piece) => count < piece.stars) || null;
-  return { built, next, toGo: next ? next.stars - count : 0, total: PIECES.length };
+  return { built, next, toGo: next ? next.stars - count : 0, total: PIECES.length + TROPHIES.length };
 }
 
-// Pieces unlocked on the way from one star count to a higher one.
-export function newPieces(before, after) {
-  return PIECES.filter((piece) => before < piece.stars && after >= piece.stars);
+// Pieces unlocked on the way from one star count (and boss win count) to a higher one.
+export function newPieces(before, after, winsBefore = 0, winsAfter = 0) {
+  return [
+    ...PIECES.filter((piece) => before < piece.stars && after >= piece.stars),
+    ...TROPHIES.filter((piece) => winsBefore < piece.wins && winsAfter >= piece.wins),
+  ];
 }

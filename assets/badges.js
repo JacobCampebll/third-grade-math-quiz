@@ -24,10 +24,14 @@ export const BADGES = [
   { id: "sprint-15", art: "bolt", tone: "o", label: "15", name: "Quick Feet", how: "Get 15 right in one Fact Sprint.", earned: (c) => c.sprintBest >= 15 },
   { id: "sprint-25", art: "bolt", tone: "s", label: "25", name: "Lightning", how: "Get 25 right in one Fact Sprint.", earned: (c) => c.sprintBest >= 25 },
   { id: "sprint-35", art: "bolt", tone: "r", label: "35", name: "Comet", how: "Get 35 right in one Fact Sprint.", earned: (c) => c.sprintBest >= 35 },
+  { id: "reader-5", art: "book", tone: "b", label: "5", name: "Bookworm", how: "Finish 5 Reading Gym passages.", earned: (c) => c.passagesRead >= 5 },
+  { id: "reader-all", art: "book", tone: "t", label: "ALL", name: "Librarian", how: "Finish every Reading Gym passage.", earned: (c) => c.passagesTotal > 0 && c.passagesRead >= c.passagesTotal },
+  { id: "boss-1", art: "shield", tone: "g", label: "", name: "Dragon Tamer", how: "Beat the weekly Dragon Boss.", earned: (c) => c.bossWins >= 1 },
+  { id: "boss-5", art: "shield", tone: "p", label: "5", name: "Dragon Master", how: "Beat the Dragon Boss 5 times.", earned: (c) => c.bossWins >= 5 },
   { id: "kingdom", art: "crown", tone: "p", label: "", name: "Ruler of the Realm", how: "Build every piece of your kingdom.", earned: (c) => c.kingdomDone },
 ];
 
-const BLANK = { stars: 0, sessions: 0, sprintPlays: 0, dailyDone: false, bestStreak: 0, topLevel: 0, lowLevel: 0, wordsMastered: 0, wordsTotal: 0, sprintBest: 0, kingdomDone: false };
+const BLANK = { stars: 0, sessions: 0, sprintPlays: 0, dailyDone: false, bestStreak: 0, topLevel: 0, lowLevel: 0, wordsMastered: 0, wordsTotal: 0, sprintBest: 0, kingdomDone: false, passagesRead: 0, passagesTotal: 0, bossWins: 0 };
 
 export function badgesFor(context) {
   const c = { ...BLANK, ...context };

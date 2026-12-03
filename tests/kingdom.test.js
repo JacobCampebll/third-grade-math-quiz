@@ -23,6 +23,9 @@ test("kingdom pieces unlock in order and fit in the scene", () => {
   assert.equal(kingdomFor(0).toGo, PIECES[0].stars);
   assert.equal(kingdomFor(PIECES[2].stars).built.length, 3);
   assert.equal(kingdomFor(99999).next, null);
+  assert.equal(kingdomFor(0, 2).built.length, 2);
+  assert.equal(kingdomFor(0).total, PIECES.length + 5);
+  assert.deepEqual(newPieces(0, 0, 0, 1).map((piece) => piece.id), ["banner"]);
   assert.equal(kingdomFor("junk").built.length, 0);
   assert.deepEqual(newPieces(0, PIECES[1].stars).map((piece) => piece.id), [PIECES[0].id, PIECES[1].id]);
   assert.deepEqual(newPieces(PIECES[1].stars, PIECES[1].stars + 1), []);
