@@ -41,7 +41,7 @@ function plain(text) {
 }
 
 test("every track makes valid questions at every level", () => {
-  assert.equal(TRACKS.length, 7);
+  assert.equal(TRACKS.length, 9);
   assert.equal(gymRules.MAX_LEVEL, MAX_LEVEL);
   assert.equal(gymRules.START_LEVEL, START_LEVEL);
   const rng = seeded(20261203);
@@ -253,10 +253,11 @@ test("the daily plan covers every skill and the bonus is paid once a day", () =>
   const math = plan.filter((slot) => slot.type === "math");
   assert.equal(math.length, 8);
   assert.equal(plan.filter((slot) => slot.type === "word").length, 2);
-  assert.deepEqual([...new Set(math.map((slot) => slot.track))].sort(), ids.slice().sort());
+  assert.equal(new Set(math.map((slot) => slot.track)).size, 8);
+  for (const slot of math) assert.ok(ids.includes(slot.track));
   const counts = {};
   for (const slot of math) counts[slot.track] = (counts[slot.track] || 0) + 1;
-  assert.equal(counts.multiply, 1);
+  assert.ok((counts.multiply || 0) <= 1);
 
   let done = finishSession(gym, { daily: true }, "2026-12-03");
   assert.equal(done.bonus, DAILY_BONUS);
@@ -316,7 +317,7 @@ test("gym state saves, loads, and ignores junk", () => {
 });
 
 test("the word bank and its questions", () => {
-  assert.equal(WORDS.length, 48);
+  assert.equal(WORDS.length, 96);
   assert.equal(new Set(WORDS.map((entry) => entry.word)).size, WORDS.length);
   assert.equal(new Set(WORDS.map((entry) => entry.def)).size, WORDS.length);
   const rng = seeded(11);
@@ -361,11 +362,11 @@ test("words move up a box when known and start over when missed", () => {
   step = recordWord(step.gym, "enormous", { tries: 1, solved: true }, "2026-12-03");
   assert.equal(step.box, MASTERED_BOX);
   assert.equal(step.mastered, true);
-  assert.deepEqual(wordCounts(step.gym, WORDS), { seen: 1, mastered: 1, total: 48 });
+  assert.deepEqual(wordCounts(step.gym, WORDS), { seen: 1, mastered: 1, total: 96 });
   step = recordWord(step.gym, "enormous", { tries: 2, solved: true }, "2026-12-04");
   assert.equal(step.box, 0);
   assert.equal(step.stars, 1);
-  assert.deepEqual(wordCounts(step.gym, WORDS), { seen: 1, mastered: 0, total: 48 });
+  assert.deepEqual(wordCounts(step.gym, WORDS), { seen: 1, mastered: 0, total: 96 });
 
   // With four words still being learned, those come before any new word.
   gym = blankGym();
@@ -431,7 +432,7 @@ test("every versioned import in the app is in the offline shell", () => {
   const imports = [...quiz.matchAll(/from "\.\/([^"]+)"/g)].map((match) => match[1]);
   assert.ok(imports.length >= 14);
   for (const file of imports) assert.ok(worker.includes(`"./assets/${file}"`), file);
-  for (const file of ["gym-math.js?v=study10", "gym.js?v=study10", "words.js?v=study10", "passages.js?v=study10", "grade.js?v=study10"]) {
+  for (const file of ["gym-math.js?v=study11", "gym.js?v=study11", "words.js?v=study11", "passages.js?v=study11", "grade.js?v=study11"]) {
     assert.ok(imports.includes(file), file);
   }
   for (const name of ["parent-progress.js", "gym.js", "gym-math.js", "words.js", "passages.js"]) {

@@ -791,3 +791,42 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
 }
 
 [data-screen="learn-offer"] > .stack + .primary { margin-top: 18px; }
+
+/* Kingdom */
+.kingdom {
+  margin: 0 0 30px;
+  padding: 12px 14px 10px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: inset 0 0 0 3px var(--line);
+}
+.kingdom p { margin: 0; }
+.kingdom-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.kingdom-title { font-size: 1.25rem; font-weight: 900; }
+.kingdom-count { font-size: 0.95rem; font-weight: 800; color: var(--soft-ink); }
+.kingdom-scene { display: block; width: 100%; height: auto; margin: 8px 0; border-radius: 12px; }
+.kingdom-next { font-size: 1.05rem; font-weight: 800; color: var(--blue-lip); text-align: center; }
+.kingdom-new {
+  margin: 8px 0 0 !important;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--yellow);
+  color: #2a2100;
+  font-weight: 900;
+  text-align: center;
+}
+.kingdom-piece.fresh { animation: piece-drop 0.7s ease-out; }
+[data-screen="gymdone"] .kingdom, [data-screen="sprintdone"] .kingdom { margin: 16px 0 0; }
+
+@keyframes piece-drop {
+  0% { transform: translateY(-60px); opacity: 0; }
+  70% { transform: translateY(3px); opacity: 1; }
+  100% { transform: translateY(0); }
+}
+
+/* Fact Sprint */
+.sprint-track span { background: var(--red); transition: width 0.2s linear; }
+.sprint-clock { margin: 8px 0 0; text-align: center; font-weight: 800; color: var(--soft-ink); }
+.sprint-clock span { font-size: 1.6rem; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sprint-prompt { text-align: center; font-size: clamp(2.6rem, 9vw, 3.6rem); margin: 8px 0 12px; }
+.sprint-last { min-height: 1.6em; margin: 0 0 10px; text-align: center; font-weight: 800; color: var(--miss); }
