@@ -41,6 +41,38 @@ import {
   recordPracticeDay,
   seedPracticeDays,
 } from "./streak.js?v=study5";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js?v=study7";
+import {
+  accountView,
+  clearActiveProfile,
+  createProfile,
+  createStudyClient,
+  deleteProfile,
+  fetchProfiles,
+  firstNameError,
+  isSupabaseConfigured,
+  magicLinkRedirect,
+  readActiveProfile,
+  safeAuthMessage,
+  sendMagicLink,
+  signOutLocal,
+  stripAuthParams,
+  verifyEmailCode,
+  verifyPastedLink,
+  writeActiveProfile,
+} from "./account.js?v=study7";
+import { playCue, soundsEnabled, writeSoundPref } from "./fun.js?v=study8";
+import {
+  LESSONS_SEEN_KEY,
+  answerCousin,
+  lessonFor,
+  loadSeen,
+  planMissFollowUp,
+  rememberSeen,
+  skillTitle,
+  skillsInQuestions,
+  unseenSkills,
+} from "./lessons.js?v=study9";
 
 const SETS = {
   r1: { id: "r1", subject: "Math", title: "Math quiz", eyebrow: "Round 1", storageKey: "g3-math-quiz-v1", questions: ROUND1, intro: "24 questions about multiplication. No timer. One question at a time.", passage: "" },
@@ -64,6 +96,8 @@ let state = blankState();
 let screen = "home";
 let index = 0;
 let practice = null;
+let learn = null;
+let reteach = null;
 let confirmErase = false;
 let returnScreen = "home";
 let parentUnlocked = false;
@@ -74,7 +108,26 @@ let pinWaitUntil = 0;
 let pinMode = "unlock";
 let pinDraft = { currentOk: false, next: "" };
 let celebration = null;
+let party = false;
 let streakSeeded = false;
+let fxTimer = 0;
+let fxStamp = 0;
+const account = {
+  configured: false,
+  libraryReady: false,
+  client: null,
+  session: null,
+  profiles: [],
+  linkSent: false,
+  email: "",
+  link: "",
+  code: "",
+  name: "",
+  message: "",
+  listError: "",
+  busy: false,
+  confirmRemoveId: "",
+};
 
 function ensureStreakSeed() {
   if (streakSeeded) return;
@@ -94,11 +147,11 @@ function streakInfo() {
 function streakBadge() {
   const info = streakInfo();
   return el("div", { class: "streak-badge", "data-streak": String(info.current), "data-streak-nudge": info.nudge }, [
-    el("p", { class: "streak-flame", "aria-hidden": "true" }, info.current ? "🔥" : "✨"),
+    el("p", { class: "streak-flame", "aria-hidden": "true" }, "★"),
     el("p", { class: "streak-number" }, String(info.current)),
     el("p", { class: "streak-label" }, "day streak!"),
     el("p", { class: "streak-best" }, `Best ${info.best}`),
-    info.milestone ? el("p", { class: "streak-nudge" }, `${info.milestone} 🔥`) : "",
+    info.milestone ? el("p", { class: "streak-nudge" }, info.milestone) : "",
     info.nudge ? el("p", { class: "streak-nudge" }, info.nudge) : "",
   ]);
 }
@@ -108,53 +161,141 @@ function parentStreakLine() {
   return el("p", { class: "hint", "data-parent-streak": "true" }, `Streak ${info.current} · Best ${info.best}`);
 }
 
-function renderCelebration(info) {
-  const bits = Array.from({ length: 16 }, (_, index) => el("span", { class: "confetti", style: `--i:${index}` }));
-  return el("button", { type: "button", class: "celebrate", "data-celebration": "true", onClick: () => { celebration = null; render(); } }, [
-    el("span", { class: "celebrate-flame", "aria-hidden": "true" }, "🔥"),
-    el("span", { class: "celebrate-number" }, String(info.current)),
-    el("span", { class: "celebrate-label" }, info.milestone ? `${info.milestone} 🔥` : "day streak!"),
-    el("span", { class: "celebrate-hint" }, "Tap to keep going"),
+function renderParty() {
+  const info = celebration;
+  const score = scoreState(state, QUESTIONS);
+  const colors = ["#c62828", "#f5c400", "#1565c0", "#1b7a32", "#f4f7fb", "#e07a2f"];
+  const bits = Array.from({ length: 20 }, (_, index) => el("span", {
+    class: "confetti",
+    style: `--i:${index};--c:${colors[index % colors.length]}`,
+  }));
+  const streakLine = info
+    ? (info.milestone ? `${info.current} day streak! ${info.milestone}` : `${info.current} day streak!`)
+    : "";
+  return el("button", {
+    type: "button",
+    class: "celebrate",
+    "data-celebration": "true",
+    onClick: () => { celebration = null; party = false; render(); },
+  }, [
+    mascot("hop"),
+    el("div", { class: "celebrate-copy" }, [
+      el("span", { class: "celebrate-label" }, "You built the whole set!"),
+      el("span", { class: "celebrate-number" }, `${score.correct} of ${score.total}`),
+      streakLine ? el("span", { class: "celebrate-streak" }, streakLine) : "",
+      el("span", { class: "celebrate-hint" }, "Tap to keep going"),
+    ]),
     ...bits,
   ]);
 }
 
 function renderHome() {
+  const childName = readActiveProfile(localStorage)?.first_name || "";
   return el("section", { class: "card", "data-screen": "home" }, [
-    el("p", { class: "eyebrow" }, "Grade 3"),
-    el("h1", {}, "Study"),
-    el("p", { class: "lede" }, "Pick a subject. Each one saves on its own on this iPad."),
+    el("div", { class: "home-banner" }, [
+      mascot("hop"),
+      el("div", {}, [
+        el("p", { class: "eyebrow" }, "Grade 3"),
+        el("h1", {}, "Build time!"),
+      ]),
+    ]),
+    el("p", { class: "lede" }, "Pick a build. Each one saves on its own on this iPad."),
+    childName ? el("p", { class: "hint", "data-active-child": "true" }, `This iPad is for ${childName}.`) : "",
+    soundButton(),
     streakBadge(),
     el("div", { class: "cards" }, [
-      el("button", { type: "button", class: "subject", "data-subject": "math", onClick: () => { screen = "math"; render(); } }, [
-        el("span", { class: "subject-name" }, "Math"),
-        el("span", { class: "subject-note" }, "Rounds 1, 2, 3, and 4"),
+      subjectTile({
+        subject: "math",
+        fun: "Castle towers",
+        name: "Math",
+        art: "castle",
+        note: "Rounds 1, 2, 3, and 4",
+        onClick: () => { screen = "math"; render(); },
+      }),
+      el("div", { class: "set-area", "data-set-area": "reading" }, [
+        subjectTile({
+          subject: "reading",
+          fun: "Quest scroll",
+          name: "Reading",
+          art: "scroll",
+          note: peek(SETS.reading),
+          onClick: () => openSet(SETS.reading),
+        }),
+        learnItButton(SETS.reading, "home"),
       ]),
-      el("button", { type: "button", class: "subject", "data-subject": "reading", onClick: () => openSet(SETS.reading) }, [
-        el("span", { class: "subject-name" }, "Reading"),
-        el("span", { class: "subject-note" }, peek(SETS.reading)),
-      ]),
-      el("button", { type: "button", class: "subject", "data-subject": "vocab", onClick: () => openSet(SETS.vocab) }, [
-        el("span", { class: "subject-name" }, "Vocabulary"),
-        el("span", { class: "subject-note" }, peek(SETS.vocab)),
+      el("div", { class: "set-area", "data-set-area": "vocab" }, [
+        subjectTile({
+          subject: "vocab",
+          fun: "Star words",
+          name: "Vocabulary",
+          art: "stars",
+          note: peek(SETS.vocab),
+          onClick: () => openSet(SETS.vocab),
+        }),
+        learnItButton(SETS.vocab, "home"),
       ]),
     ]),
   ]);
 }
 
+const ROUND_LOOK = {
+  r1: { fun: "Castle gate", art: "castle" },
+  r2: { fun: "Drawbridge", art: "bridge" },
+  r3: { fun: "Watchtower", art: "tower" },
+  r4: { fun: "Star tenths", art: "stars" },
+};
+
+function subjectTile({ subject, roundId, fun, name, art, note, onClick }) {
+  const attrs = { type: "button", class: "subject", onClick };
+  if (roundId) attrs["data-round-id"] = roundId;
+  else attrs["data-subject"] = subject;
+  return el("button", attrs, [
+    buildArt(art),
+    el("span", { class: "subject-fun" }, fun),
+    el("span", { class: "subject-name" }, name),
+    el("span", { class: "subject-note" }, note),
+  ]);
+}
+
+function buildArt(kind) {
+  return el("span", { class: `build build-${kind}`, "aria-hidden": "true" }, [
+    el("span", { class: "build-brick b0" }),
+    el("span", { class: "build-brick b1" }),
+    el("span", { class: "build-brick b2" }),
+    el("span", { class: "build-brick b3" }),
+  ]);
+}
+
+function soundButton() {
+  const on = soundsEnabled(localStorage);
+  return el("button", {
+    type: "button",
+    class: "sound-toggle",
+    "aria-pressed": on ? "true" : "false",
+    "aria-label": on ? "Sounds on" : "Sounds off",
+    onClick: () => {
+      writeSoundPref(localStorage, !on);
+      if (!on) playCue("tap", localStorage);
+      render();
+    },
+  }, on ? "Sounds on" : "Sounds off");
+}
+
 function renderMath() {
   return el("section", { class: "card", "data-screen": "math" }, [
     el("p", { class: "eyebrow" }, "Math"),
-    el("h1", {}, "Choose a round"),
+    el("h1", {}, "Choose a tower"),
     el("p", {}, "Older rounds stay saved. Starting Round 4 does not erase them."),
-    el("div", { class: "cards" }, [SETS.r1, SETS.r2, SETS.r3, SETS.r4].map((set) => el("button", {
-      type: "button",
-      class: "subject",
-      "data-round-id": set.id,
-      onClick: () => openSet(set),
-    }, [
-      el("span", { class: "subject-name" }, set.eyebrow),
-      el("span", { class: "subject-note" }, peek(set)),
+    el("div", { class: "cards" }, [SETS.r1, SETS.r2, SETS.r3, SETS.r4].map((set) => el("div", { class: "set-area", "data-set-area": set.id }, [
+      subjectTile({
+        roundId: set.id,
+        fun: ROUND_LOOK[set.id].fun,
+        name: set.eyebrow,
+        art: ROUND_LOOK[set.id].art,
+        note: peek(set),
+        onClick: () => openSet(set),
+      }),
+      learnItButton(set, "math"),
     ]))),
     el("div", { class: "stack" }, [
       el("button", { type: "button", class: "secondary", onClick: goHome }, "All subjects"),
@@ -229,7 +370,7 @@ function saveState() {
   if (set) rememberSnapshot(localStorage, snapshotFromState(set, state, new Date().toISOString()));
 }
 
-function openSet(set) {
+function useSet(set) {
   QUESTIONS = set.questions;
   storageKey = set.storageKey;
   roundLabel = set.eyebrow;
@@ -239,18 +380,64 @@ function openSet(set) {
   passageTitle = set.passageTitle || "";
   setId = set.id;
   state = loadQuizState(localStorage, QUESTIONS, storageKey);
+}
+
+function openSet(set) {
+  useSet(set);
+  party = false;
   index = Math.min(nextIndex(state, QUESTIONS), Math.max(QUESTIONS.length - 1, 0));
   screen = isComplete(state, QUESTIONS) ? "results" : stateHasProgress(state) ? "question" : "start";
   practice = null;
   confirmErase = false;
+  learn = null;
+  reteach = null;
   render();
 }
 
+function learnItButton(set, back) {
+  return el("button", {
+    type: "button",
+    class: "secondary learn-it",
+    "data-learn": set.id,
+    onClick: () => openLearnMenu(set, back),
+  }, "Learn it");
+}
+
+function openLearnMenu(set, back) {
+  cancelFx();
+  useSet(set);
+  party = false;
+  practice = null;
+  confirmErase = false;
+  reteach = null;
+  learn = { back, origin: "menu", hint: 0, picked: "", feedback: null };
+  screen = "learn";
+  render();
+}
+
+function openLessonsHere() {
+  learn = { back: screen, origin: "header", hint: 0, picked: "", feedback: null };
+  screen = "learn";
+  render();
+}
+
+function cancelFx() {
+  fxStamp += 1;
+  if (fxTimer) {
+    window.clearTimeout(fxTimer);
+    fxTimer = 0;
+  }
+}
+
 function goHome() {
+  cancelFx();
   screen = "home";
   practice = null;
   confirmErase = false;
   parentUnlocked = false;
+  party = false;
+  learn = null;
+  reteach = null;
   render();
 }
 
@@ -265,6 +452,7 @@ function lockButton() {
 }
 
 function onLock() {
+  cancelFx();
   pinBuffer = "";
   pinMessage = "";
   pinMode = "unlock";
@@ -381,12 +569,303 @@ function renderParent() {
     parentStreakLine(),
     report.weeks.length ? trendChart(report) : el("p", {}, "No saved scores yet."),
     el("div", { class: "table-wrap" }, [progressTable(report.rows)]),
+    renderAccount(),
     el("div", { class: "stack" }, [
       el("button", { type: "button", class: "secondary", onClick: () => downloadCsv(report.rows) }, "Export CSV"),
       el("button", { type: "button", class: "secondary", "data-change-pin": "true", onClick: () => { pinMode = "current"; pinBuffer = ""; pinMessage = ""; screen = "pin"; render(); } }, "Change PIN"),
       el("button", { type: "button", class: "primary", onClick: onLock }, "Close"),
     ]),
   ]);
+}
+
+function renderAccount() {
+  const view = accountView({
+    configured: account.configured,
+    libraryReady: account.libraryReady,
+    session: account.session,
+    linkSent: account.linkSent,
+    active: readActiveProfile(localStorage),
+  });
+  const open = view.status === "signed-in" && !view.childName;
+  const body = [el("summary", {}, "Parent account")];
+  if (view.status === "unconfigured") {
+    body.push(el("p", { "data-account-note": "unconfigured" }, "Online sign-in needs the publishable key in assets/supabase-config.js. Until then, nothing is uploaded, and scores stay on this iPad."));
+  } else if (view.status === "library-missing") {
+    body.push(el("p", {}, "The sign-in library did not load. Quizzes on this iPad still work."));
+  } else if (!account.session) {
+    body.push(el("p", {}, "Sign in with an email link. The child does not sign in. Scores stay on this iPad either way."));
+    body.push(el("form", { onSubmit: (event) => { event.preventDefault(); requestMagicLink(); } }, [
+      el("label", { class: "account-label", for: "account-email" }, "Parent email"),
+      el("input", {
+        id: "account-email",
+        class: "account-field",
+        type: "email",
+        inputmode: "email",
+        autocomplete: "email",
+        value: account.email,
+        onInput: (event) => { account.email = event.target.value; },
+      }),
+      el("div", { class: "stack" }, [
+        el("button", { type: "submit", class: "primary", "data-send-link": "true", disabled: account.busy ? "true" : null }, account.busy ? "Sending" : "Email me a sign-in link"),
+      ]),
+    ]));
+    body.push(el("p", { class: "account-note", "data-account-note": "link" }, "Open the link from the email. On the iPad Home Screen app, open it from Mail. If Mail opens Safari instead of the app, sign in from Safari, or paste the link below. Use a code only if the email shows one."));
+    body.push(el("details", { class: "account-extra" }, [
+      el("summary", {}, "Paste a link or a code"),
+      el("form", { onSubmit: (event) => { event.preventDefault(); submitPastedLink(); } }, [
+        el("label", { class: "account-label", for: "account-link" }, "Link from the email"),
+        el("input", {
+          id: "account-link",
+          class: "account-field",
+          type: "url",
+          inputmode: "url",
+          autocomplete: "off",
+          value: account.link,
+          onInput: (event) => { account.link = event.target.value; },
+        }),
+        el("div", { class: "stack" }, [
+          el("button", { type: "submit", class: "secondary", "data-paste-link": "true", disabled: account.busy ? "true" : null }, "Use this link"),
+        ]),
+      ]),
+      el("form", { onSubmit: (event) => { event.preventDefault(); submitEmailCode(); } }, [
+        el("label", { class: "account-label", for: "account-code" }, "Code, if the email shows one"),
+        el("input", {
+          id: "account-code",
+          class: "account-field",
+          type: "text",
+          inputmode: "numeric",
+          autocomplete: "one-time-code",
+          value: account.code,
+          onInput: (event) => { account.code = event.target.value; },
+        }),
+        el("div", { class: "stack" }, [
+          el("button", { type: "submit", class: "secondary", "data-verify-code": "true", disabled: account.busy ? "true" : null }, "Use this code"),
+        ]),
+      ]),
+    ]));
+  } else {
+    body.push(el("p", {}, view.email ? `Signed in as ${view.email}.` : "Signed in."));
+    if (view.childName) body.push(el("p", { "data-using-child": "true" }, `This iPad is for ${view.childName}.`));
+    else body.push(el("p", {}, "Add a first name. That is the child who practices on this iPad."));
+    if (account.listError) body.push(el("p", { class: "account-note", "data-account-error": "true" }, account.listError));
+    body.push(el("div", { class: "stack" }, account.profiles.map((profile) => {
+      const using = view.childName && readActiveProfile(localStorage)?.id === profile.id;
+      if (account.confirmRemoveId === profile.id) {
+        return el("div", { class: "confirm" }, [
+          el("p", {}, `Remove ${profile.first_name}? Scores on this iPad stay.`),
+          el("div", { class: "stack" }, [
+            el("button", { type: "button", class: "secondary", onClick: () => removeProfile(profile.id) }, "Remove"),
+            el("button", { type: "button", class: "secondary", onClick: () => { account.confirmRemoveId = ""; paintAccount(); } }, "Keep"),
+          ]),
+        ]);
+      }
+      return el("div", { class: "stack" }, [
+        el("button", {
+          type: "button",
+          class: using ? "primary" : "secondary",
+          "data-profile-id": profile.id,
+          onClick: () => chooseProfile(profile),
+        }, using ? `${profile.first_name} · this iPad` : `Use ${profile.first_name}`),
+        el("button", { type: "button", class: "text-button", onClick: () => { account.confirmRemoveId = profile.id; paintAccount(); } }, "Remove"),
+      ]);
+    })));
+    body.push(el("form", { onSubmit: (event) => { event.preventDefault(); addProfile(); } }, [
+      el("label", { class: "account-label", for: "account-name" }, "First name"),
+      el("input", {
+        id: "account-name",
+        class: "account-field",
+        type: "text",
+        autocomplete: "given-name",
+        maxlength: "40",
+        value: account.name,
+        onInput: (event) => { account.name = event.target.value; },
+      }),
+      el("div", { class: "stack" }, [
+        el("button", { type: "submit", class: "primary", "data-add-profile": "true", disabled: account.busy ? "true" : null }, "Save this name"),
+      ]),
+    ]));
+    body.push(el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "secondary", "data-sign-out": "true", onClick: signOutHere }, "Sign out on this device"),
+    ]));
+  }
+  if (account.message) body.push(el("p", { class: "account-note", "data-account-message": "true" }, account.message));
+  return el("details", {
+    class: "account-block",
+    "data-account": view.status,
+    open: open ? "true" : null,
+  }, body);
+}
+
+function paintAccount() {
+  if (screen === "home" || screen === "parent") render();
+}
+
+function initAccount() {
+  account.configured = isSupabaseConfigured({ url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY });
+  const created = createStudyClient(globalThis.supabase?.createClient, { url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY });
+  account.libraryReady = created.reason === "ready" || created.reason === "unconfigured";
+  account.client = created.client;
+  if (!account.client) return;
+  account.client.auth.onAuthStateChange((event, session) => {
+    account.session = session;
+    if (event === "SIGNED_OUT") account.profiles = [];
+    if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
+      setTimeout(() => { refreshProfiles(); }, 0);
+    }
+    paintAccount();
+  });
+  account.client.auth.getSession().then(({ data }) => {
+    account.session = data?.session || null;
+    stripAuthFromAddress();
+    if (account.session) return refreshProfiles();
+    paintAccount();
+  }).catch(() => {
+    account.listError = "Saved sign-in could not be read. Quizzes on this iPad still work.";
+    paintAccount();
+  });
+}
+
+function stripAuthFromAddress() {
+  const href = window.location.href;
+  if (!href.includes("access_token") && !href.includes("code=") && !href.includes("error=")) return;
+  window.history.replaceState(window.history.state, "", stripAuthParams(href));
+}
+
+async function refreshProfiles() {
+  if (!account.client || !account.session) return;
+  try {
+    const { data, error } = await fetchProfiles(account.client);
+    if (error) {
+      account.listError = "Names could not be loaded. Practice on this iPad still saves here.";
+      paintAccount();
+      return;
+    }
+    account.profiles = Array.isArray(data) ? data : [];
+    account.listError = "";
+  } catch {
+    account.listError = "Names could not be loaded. Practice on this iPad still saves here.";
+  }
+  paintAccount();
+}
+
+async function requestMagicLink() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  account.message = "";
+  paintAccount();
+  try {
+    const { error } = await sendMagicLink(account.client, {
+      email: account.email,
+      redirectTo: magicLinkRedirect(window.location.href),
+    });
+    account.linkSent = !error;
+    account.message = error
+      ? safeAuthMessage(error, "The email could not be sent. Try again in a minute.")
+      : "Check that inbox and open the link.";
+  } catch {
+    account.message = "The email could not be sent. Quizzes on this iPad still work.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+async function submitPastedLink() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  account.message = "";
+  paintAccount();
+  try {
+    const { error } = await verifyPastedLink(account.client, account.link);
+    account.message = error ? safeAuthMessage(error, "That link did not work. Open it in this browser, or request a new one.") : "";
+    if (!error) account.link = "";
+  } catch {
+    account.message = "That link could not be checked. Try again when this iPad is online.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+async function submitEmailCode() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  account.message = "";
+  paintAccount();
+  try {
+    const { error } = await verifyEmailCode(account.client, { email: account.email, token: account.code });
+    account.message = error ? safeAuthMessage(error, "That code did not work. Open the link instead, or request a new one.") : "";
+    if (!error) account.code = "";
+  } catch {
+    account.message = "That code could not be checked. Try again when this iPad is online.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+function chooseProfile(profile) {
+  const saved = writeActiveProfile(localStorage, profile);
+  account.message = saved.ok ? "" : firstNameError(saved.reason);
+  account.confirmRemoveId = "";
+  paintAccount();
+}
+
+async function addProfile() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  account.message = "";
+  paintAccount();
+  try {
+    const { data, error } = await createProfile(account.client, account.name);
+    if (error || !data) {
+      account.message = safeAuthMessage(error, "That name could not be saved.");
+    } else {
+      writeActiveProfile(localStorage, data);
+      account.name = "";
+      account.message = "";
+      await refreshProfiles();
+    }
+  } catch {
+    account.message = "That name could not be saved. Try again when this iPad is online.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+async function removeProfile(id) {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  try {
+    const { error } = await deleteProfile(account.client, id);
+    if (error) account.message = safeAuthMessage(error, "That name could not be removed.");
+    else if (readActiveProfile(localStorage)?.id === id) clearActiveProfile(localStorage);
+    account.confirmRemoveId = "";
+    await refreshProfiles();
+  } catch {
+    account.message = "That name could not be removed. Try again when this iPad is online.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+async function signOutHere() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  try {
+    const { error } = await signOutLocal(account.client);
+    if (error) {
+      account.message = safeAuthMessage(error, "Sign-out did not finish. Try again when this iPad is online.");
+    } else {
+      clearActiveProfile(localStorage);
+      account.session = null;
+      account.profiles = [];
+      account.linkSent = false;
+      account.confirmRemoveId = "";
+      account.message = "";
+    }
+  } catch {
+    account.message = "Sign-out did not finish. Try again when this iPad is online.";
+  }
+  account.busy = false;
+  paintAccount();
 }
 
 function trendChart(report) {
@@ -466,6 +945,9 @@ function el(tag, attrs = {}, children = []) {
 function render() {
   document.title = screen === "home" || screen === "math" ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
   document.body.dataset.round = setId || "home";
+  document.body.dataset.screen = screen;
+  const theme = document.querySelector('meta[name="theme-color"]');
+  if (theme) theme.setAttribute("content", screen === "pin" || screen === "parent" ? "#efeae2" : "#3e4654");
   app.replaceChildren();
   const shell = el("main", { class: "shell" });
   if (screen === "home") shell.append(renderHome());
@@ -475,8 +957,14 @@ function render() {
   else if (screen === "start") shell.append(renderStart());
   else if (screen === "results") shell.append(renderResults());
   else if (screen === "practice") shell.append(renderPractice());
+  else if (screen === "learn") shell.append(renderLearnMenu());
+  else if (screen === "learn-example") shell.append(renderLearnExample());
+  else if (screen === "learn-turn") shell.append(renderLearnTurn());
+  else if (screen === "learn-offer") shell.append(renderLearnOffer());
+  else if (screen === "reteach") shell.append(renderReteach());
   else shell.append(renderQuestion());
-  if (celebration && screen === "results") shell.append(renderCelebration(celebration));
+  shell.append(el("p", { class: "visually-hidden", "data-fx-live": "true", "aria-live": "polite" }));
+  if (party && screen === "results") shell.append(renderParty());
   app.append(shell);
   app.append(lockButton());
 }
@@ -492,6 +980,7 @@ function renderStart() {
   if (finished) {
     actions.push(el("button", { class: "primary", type: "button", onClick: () => { screen = "results"; render(); } }, "See the saved score"));
   }
+  actions.push(el("button", { class: "secondary learn-it", type: "button", "data-learn": setId, onClick: openLessonsHere }, "Learn it"));
   if (!finished) {
     actions.push(el("button", { class: answered ? "secondary" : "primary", type: "button", onClick: startFresh }, answered ? `Start ${roundLabel} over` : `Start ${roundLabel}`));
   }
@@ -515,7 +1004,15 @@ function startFresh() {
   saveState();
   index = 0;
   practice = null;
-  screen = "question";
+  reteach = null;
+  const unseen = unseenSkills(QUESTIONS, loadSeen(localStorage));
+  if (unseen.length) {
+    learn = { back: "learn-offer", origin: "offer", hint: 0, picked: "", feedback: null };
+    screen = "learn-offer";
+  } else {
+    learn = null;
+    screen = "question";
+  }
   render();
 }
 
@@ -574,6 +1071,8 @@ function header() {
   return el("div", {}, [
     el("div", { class: "top" }, [
       el("p", { class: "eyebrow" }, roundLabel),
+      soundButton(),
+      el("button", { type: "button", class: "text-button", "data-learn": setId, onClick: openLessonsHere }, "Learn it"),
       el("button", { type: "button", class: "text-button", onClick: goHome }, "All subjects"),
       el("p", { class: "count" }, `Question ${index + 1} of ${QUESTIONS.length}`),
     ]),
@@ -677,27 +1176,119 @@ function typeDigit(key) {
   keypadButton?.querySelector(".digits")?.focus?.();
 }
 
+function motionOk() {
+  try {
+    return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return true;
+  }
+}
+
+function starBurst() {
+  return el("div", { class: "star-burst", "aria-hidden": "true" }, [0, 1, 2, 3, 4].map((n) => (
+    el("span", { style: `--n:${n}` }, "★")
+  )));
+}
+
+function showAnswerFx(kind) {
+  const card = document.querySelector(".card");
+  if (!card) return;
+  card.classList.add(kind === "right" ? "answer-right" : "answer-miss");
+  const banner = el("p", { class: "fx-banner" }, kind === "right" ? "Nice build!" : "Answer saved.");
+  const prompt = card.querySelector(".prompt");
+  if (prompt) prompt.after(banner);
+  else card.append(banner);
+  if (kind === "right") banner.append(starBurst());
+  const live = document.querySelector("[data-fx-live]");
+  if (live) live.textContent = banner.textContent;
+}
+
 function submitGraded(question, raw) {
+  if (fxTimer) return;
   const wasComplete = isComplete(state, QUESTIONS);
   const result = recordFirstAnswer(state, question, raw);
   if (!result.ok) return;
   state = result.state;
   saveState();
-  if (!result.duplicate && !wasComplete && isComplete(state, QUESTIONS)) {
+  const scored = question.kind !== "written" && question.kind !== "lesson";
+  const right = scored && !result.duplicate && result.value === question.answer;
+  const miss = scored && !result.duplicate && !right;
+  const finishNow = !result.duplicate && !wasComplete && isComplete(state, QUESTIONS);
+  if (finishNow) {
     const update = recordPracticeDay(loadPracticeDays(localStorage), localDateString(new Date()));
     if (update.added) {
       seedPracticeDays(localStorage, update.days);
       celebration = update;
+    } else {
+      celebration = null;
     }
-    screen = "results";
+  }
+  const advance = () => {
+    if (finishNow) {
+      playCue("party", localStorage);
+      party = true;
+      screen = "results";
+      render();
+      return;
+    }
+    if (!result.duplicate) {
+      index = Math.min(index + 1, QUESTIONS.length - 1);
+      if (isComplete(state, QUESTIONS)) screen = "results";
+    }
     render();
+  };
+  if (right) {
+    playCue("right", localStorage);
+    showAnswerFx("right");
+  } else if (miss) {
+    playCue("miss", localStorage);
+    showAnswerFx("miss");
+  } else if (finishNow) {
+    playCue("tap", localStorage);
+  }
+  if (miss) {
+    const plan = planMissFollowUp(question);
+    if (plan) {
+      reteach = {
+        plan,
+        picked: "",
+        feedback: null,
+        phase: "card",
+        nextIndex: Math.min(index + 1, QUESTIONS.length - 1),
+        goResults: Boolean(finishNow),
+        party: Boolean(finishNow),
+      };
+      const show = () => {
+        screen = "reteach";
+        render();
+      };
+      const waitForCard = motionOk() ? 320 : 0;
+      if (waitForCard === 0) {
+        show();
+        return;
+      }
+      document.querySelectorAll("#app button").forEach((button) => { button.disabled = true; });
+      const stamp = ++fxStamp;
+      fxTimer = window.setTimeout(() => {
+        if (stamp !== fxStamp) return;
+        fxTimer = 0;
+        show();
+      }, waitForCard);
+      return;
+    }
+  }
+  const wait = !motionOk() || (!right && !miss) ? 0 : right ? 720 : 320;
+  if (wait === 0) {
+    advance();
     return;
   }
-  if (!result.duplicate) {
-    index = Math.min(index + 1, QUESTIONS.length - 1);
-    if (isComplete(state, QUESTIONS)) screen = "results";
-  }
-  render();
+  document.querySelectorAll("#app button").forEach((button) => { button.disabled = true; });
+  const stamp = ++fxStamp;
+  fxTimer = window.setTimeout(() => {
+    if (stamp !== fxStamp) return;
+    fxTimer = 0;
+    advance();
+  }, wait);
 }
 
 function goForward() {
@@ -726,11 +1317,17 @@ function renderResults() {
     : el("p", {}, "There are no missed scored answers.");
   const written = QUESTIONS.filter((question) => question.kind === "written");
   return el("section", { class: "card", "data-screen": "results", "data-round": setId }, [
-    el("p", { class: "eyebrow" }, `${roundLabel} finished`),
-    el("h1", {}, `${score.correct} of ${score.total}`),
+    el("div", { class: "results-hero" }, [
+      mascot("cheer"),
+      el("div", {}, [
+        el("p", { class: "eyebrow" }, `${roundLabel} finished`),
+        el("h1", {}, `${score.correct} of ${score.total}`),
+      ]),
+    ]),
     el("p", { class: "lede", "data-score": `${score.correct}/${score.total}` }, score.writtenTotal ? `Scored answers, out of ${score.total}. Written sentences do not change this number.` : `Scored answers, out of ${score.total}.`),
     el("div", { class: "stack" }, [
       el("button", { class: "primary", type: "button", onClick: startPractice }, "Practice these questions"),
+      el("button", { class: "secondary learn-it", type: "button", "data-learn": setId, onClick: openLessonsHere }, "Learn it"),
       el("button", { class: "secondary", type: "button", onClick: () => { confirmErase = !confirmErase; render(); } }, "Erase saved score and start over"),
       el("button", { class: "secondary", type: "button", onClick: goHome }, "All subjects"),
     ]),
@@ -795,7 +1392,7 @@ function renderPractice() {
     el("p", { class: "prompt" }, question.prompt),
     figureFor(question),
     practiceControls(question, picked, Boolean(feedback)),
-    feedback ? el("div", { class: "explain", "data-practice-result": feedback.written ? "example" : feedback.correct ? "right" : "wrong" }, practiceFeedback(question, feedback)) : "",
+    feedback ? practiceResult(question, feedback) : "",
     el("div", { class: "row" }, [
       el("button", { class: "secondary", type: "button", onClick: () => { screen = "results"; render(); } }, "Back to score"),
       feedback
@@ -803,6 +1400,16 @@ function renderPractice() {
         : el("button", { class: "primary", type: "button", "data-submit": "true", disabled: canonical(question, picked) ? null : "true", onClick: () => gradePractice(question) }, "Check practice"),
     ]),
   ]);
+}
+
+function practiceResult(question, feedback) {
+  const bits = practiceFeedback(question, feedback);
+  if (!feedback.written && feedback.correct) bits.push(starBurst());
+  const tone = feedback.written ? "" : feedback.correct ? " answer-right" : " answer-miss";
+  return el("div", {
+    class: `explain${tone}`,
+    "data-practice-result": feedback.written ? "example" : feedback.correct ? "right" : "wrong",
+  }, bits);
 }
 
 function practiceFeedback(question, feedback) {
@@ -857,6 +1464,8 @@ function gradePractice(question) {
   const result = checkPractice(question, raw);
   if (!result.ok) return;
   practice.feedback = result;
+  if (!result.written && result.correct) playCue("right", localStorage);
+  else if (!result.written) playCue("miss", localStorage);
   render();
 }
 
@@ -884,6 +1493,38 @@ function svgEl(name, attrs = {}) {
   const node = document.createElementNS(svgNs, name);
   for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
   return node;
+}
+
+function mascot(mood) {
+  const svg = svgEl("svg", { viewBox: "0 0 120 156", class: "mascot", "aria-hidden": "true", focusable: "false" });
+  const add = (name, attrs) => svg.append(svgEl(name, attrs));
+  const armUp = mood === "hop" || mood === "cheer";
+  add("path", { d: "M32 82 L16 132 L60 118 L104 132 L88 82 Z", fill: "#243056" });
+  add("rect", { x: 38, y: 116, width: 18, height: 26, rx: 4, fill: "#1565c0" });
+  add("rect", { x: 64, y: 116, width: 18, height: 26, rx: 4, fill: "#1565c0" });
+  add("rect", { x: 34, y: 138, width: 24, height: 10, rx: 3, fill: "#1a1a1a" });
+  add("rect", { x: 62, y: 138, width: 24, height: 10, rx: 3, fill: "#1a1a1a" });
+  add("rect", { x: 34, y: 74, width: 52, height: 46, rx: 6, fill: "#c62828" });
+  add("circle", { cx: 50, cy: 88, r: 5, fill: "#ffd7d4", stroke: "#8e1616", "stroke-width": 1.5 });
+  add("circle", { cx: 70, cy: 88, r: 5, fill: "#ffd7d4", stroke: "#8e1616", "stroke-width": 1.5 });
+  add("polygon", { points: "60,98 63,106 72,106 65,111 68,120 60,114 52,120 55,111 48,106 57,106", fill: "#f5c400" });
+  add("rect", { x: 16, y: 80, width: 16, height: 34, rx: 4, fill: "#f0b8a0" });
+  add("rect", { x: 16, y: 108, width: 16, height: 12, rx: 3, fill: "#f0b8a0" });
+  if (armUp) {
+    add("rect", { x: 90, y: 40, width: 14, height: 40, rx: 4, fill: "#f0b8a0" });
+    add("rect", { x: 88, y: 30, width: 16, height: 14, rx: 3, fill: "#f0b8a0" });
+  } else {
+    add("rect", { x: 88, y: 80, width: 16, height: 34, rx: 4, fill: "#f0b8a0" });
+    add("rect", { x: 88, y: 108, width: 16, height: 12, rx: 3, fill: "#f0b8a0" });
+  }
+  add("rect", { x: 34, y: 24, width: 52, height: 46, rx: 8, fill: "#8fd4f8", stroke: "#1a1a1a", "stroke-width": 2 });
+  add("rect", { x: 36, y: 12, width: 12, height: 14, rx: 2, fill: "#d5dbe6" });
+  add("rect", { x: 54, y: 8, width: 12, height: 18, rx: 2, fill: "#eef2f8" });
+  add("rect", { x: 72, y: 12, width: 12, height: 14, rx: 2, fill: "#d5dbe6" });
+  add("rect", { x: 46, y: 38, width: 8, height: 10, rx: 2, fill: "#1a1a1a" });
+  add("rect", { x: 66, y: 38, width: 8, height: 10, rx: 2, fill: "#1a1a1a" });
+  add("path", { d: "M48 56 Q60 66 72 56", fill: "none", stroke: "#1a1a1a", "stroke-width": 2.5, "stroke-linecap": "round" });
+  return el("div", { class: `mascot-wrap${mood === "hop" ? " mascot-cheer" : ""}` }, [svg]);
 }
 
 function drawFigure(question) {
@@ -1086,4 +1727,556 @@ function baskets() {
   ]);
 }
 
+function renderLearnMenu() {
+  const skills = skillsInQuestions(QUESTIONS);
+  return el("section", { class: "card", "data-screen": "learn", "data-set": setId, "data-seen-key": LESSONS_SEEN_KEY }, [
+    el("p", { class: "eyebrow" }, roundLabel),
+    el("h1", {}, "Learn it"),
+    el("p", { class: "lede" }, "Pick a skill. You get a picture example, then one try with hints."),
+    el("div", { class: "stack" }, skills.map((skill) => el("button", {
+      type: "button",
+      class: "secondary learn-skill",
+      "data-skill": skill,
+      onClick: () => openLesson(skill),
+    }, skillTitle(skill)))),
+    el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "primary", onClick: closeLearn }, "Back"),
+    ]),
+  ]);
+}
+
+function openLesson(skill) {
+  learn = { ...(learn || { back: "learn" }), skill, hint: 0, picked: "", feedback: null };
+  screen = "learn-example";
+  render();
+}
+
+function closeLearn() {
+  const back = learn?.back || "start";
+  learn = null;
+  screen = ["home", "math", "start", "question", "results", "learn-offer"].includes(back) ? back : "start";
+  render();
+}
+
+function renderLearnExample() {
+  const lesson = lessonFor(learn?.skill);
+  if (!lesson) return renderLearnMenu();
+  return el("section", { class: "card", "data-screen": "learn-example", "data-skill": lesson.skill }, [
+    el("p", { class: "eyebrow" }, "Picture example"),
+    el("h1", {}, lesson.title),
+    el("p", { class: "prompt" }, lesson.example.headline),
+    renderLessonVisual(lesson.example.visual),
+    el("ol", { class: "lesson-steps" }, lesson.example.steps.map((step) => el("li", {}, step))),
+    el("div", { class: "stack" }, [
+      el("button", { class: "primary", type: "button", "data-your-turn": "true", onClick: beginYourTurn }, "Your turn"),
+      el("button", { class: "secondary", type: "button", onClick: () => { screen = learn.back === "learn-offer" ? "learn-offer" : "learn"; render(); } }, learn.back === "learn-offer" ? "More lessons" : "All skills"),
+    ]),
+  ]);
+}
+
+function beginYourTurn() {
+  rememberSeen(localStorage, learn.skill);
+  learn.hint = 0;
+  learn.picked = "";
+  learn.feedback = null;
+  screen = "learn-turn";
+  render();
+}
+
+function renderLearnTurn() {
+  const lesson = lessonFor(learn?.skill);
+  if (!lesson) return renderLearnMenu();
+  const question = lesson.guided.question;
+  const hints = lesson.guided.hints.slice(0, learn.hint);
+  const feedback = learn.feedback;
+  const actions = [];
+  if (feedback) {
+    if (learn.back === "question") actions.push(el("button", { class: "primary", type: "button", onClick: closeLearn }, "Back to the quiz"));
+    else if (learn.back === "results") actions.push(el("button", { class: "primary", type: "button", onClick: closeLearn }, "Back to the score"));
+    else if (!isComplete(state, QUESTIONS)) actions.push(el("button", { class: "primary", type: "button", "data-start-questions": "true", onClick: startQuestions }, "Start the questions"));
+    else actions.push(el("button", { class: "primary", type: "button", onClick: closeLearn }, "Back"));
+    actions.push(el("button", {
+      class: "secondary",
+      type: "button",
+      onClick: () => { screen = learn.back === "learn-offer" ? "learn-offer" : "learn"; render(); },
+    }, learn.back === "learn-offer" ? "More lessons" : "All skills"));
+  } else {
+    actions.push(el("button", {
+      class: "secondary",
+      type: "button",
+      "data-show-hint": "true",
+      disabled: learn.hint >= lesson.guided.hints.length ? "true" : null,
+      onClick: () => { learn.hint += 1; render(); },
+    }, learn.hint >= lesson.guided.hints.length ? "All hints are showing" : "Show a hint"));
+    actions.push(el("button", {
+      class: "primary",
+      type: "button",
+      "data-submit": "true",
+      disabled: canonical(question, learn.picked) ? null : "true",
+      onClick: gradeLearn,
+    }, "Check"));
+    actions.push(el("button", { class: "secondary", type: "button", onClick: () => { screen = "learn-example"; render(); } }, "See the example"));
+  }
+  const media = lessonMedia(question);
+  const storyFirst = question.visual?.type === "story" || (!question.visual && question.passage);
+  return el("section", { class: "card", "data-screen": "learn-turn", "data-skill": lesson.skill, "data-hints": String(learn.hint) }, [
+    el("p", { class: "eyebrow" }, "Your turn"),
+    el("h1", {}, lesson.title),
+    storyFirst ? media : "",
+    el("p", { class: "prompt" }, question.prompt),
+    storyFirst ? "" : media,
+    hints.length ? el("ol", { class: "hint-list" }, hints.map((hint) => el("li", {}, hint))) : "",
+    draftControls(question, learn.picked, Boolean(feedback), (value) => { learn.picked = value; render(); }),
+    feedback ? practiceResult(question, feedback) : "",
+    el("div", { class: "stack" }, actions),
+  ]);
+}
+
+function gradeLearn() {
+  const question = lessonFor(learn.skill).guided.question;
+  const result = answerCousin(question, learn.picked);
+  if (!result.ok) return;
+  learn.feedback = result;
+  if (result.correct) playCue("right", localStorage);
+  else playCue("miss", localStorage);
+  render();
+}
+
+function startQuestions() {
+  learn = null;
+  reteach = null;
+  if (isComplete(state, QUESTIONS)) {
+    screen = "results";
+    render();
+    return;
+  }
+  index = Math.min(nextIndex(state, QUESTIONS), Math.max(QUESTIONS.length - 1, 0));
+  screen = "question";
+  render();
+}
+
+function renderLearnOffer() {
+  const unseen = unseenSkills(QUESTIONS, loadSeen(localStorage));
+  if (!unseen.length) {
+    screen = "question";
+    document.body.dataset.screen = "question";
+    return renderQuestion();
+  }
+  const start = el("button", { class: "primary", type: "button", "data-start-questions": "true", onClick: startQuestions }, "Start the questions");
+  return el("section", { class: "card", "data-screen": "learn-offer", "data-set": setId }, [
+    el("p", { class: "eyebrow" }, roundLabel),
+    el("h1", {}, "Learn it first?"),
+    el("p", { class: "lede" }, "These skills are new on this iPad. Learn one, or start the questions."),
+    start,
+    el("div", { class: "stack" }, unseen.map((skill) => el("button", {
+      type: "button",
+      class: "secondary learn-skill",
+      "data-skill": skill,
+      onClick: () => openLesson(skill),
+    }, `Learn ${skillTitle(skill)}`))),
+    el("button", { class: "primary", type: "button", onClick: startQuestions }, "Start the questions"),
+  ]);
+}
+
+function renderReteach() {
+  if (!reteach?.plan) {
+    screen = "question";
+    return renderQuestion();
+  }
+  if (reteach.phase === "cousin") return renderCousin();
+  const recap = reteach.plan.recap;
+  const score = scoreState(state, QUESTIONS);
+  return el("section", { class: "card", "data-screen": "reteach", "data-skill": reteach.plan.skill }, [
+    el("p", { class: "eyebrow" }, "Let's look again"),
+    el("h1", {}, recap.title),
+    el("p", { class: "status", "data-score-hold": `${score.correct}/${score.total}` }, "Your score stays the same. This is a quick look back."),
+    el("p", { class: "prompt" }, recap.headline),
+    renderLessonVisual(recap.visual),
+    el("ol", { class: "lesson-steps" }, recap.steps.map((step) => el("li", {}, step))),
+    el("div", { class: "stack" }, [
+      el("button", { class: "primary", type: "button", "data-reteach-next": "true", onClick: () => { reteach.phase = "cousin"; render(); } }, "Try a similar one"),
+    ]),
+  ]);
+}
+
+function renderCousin() {
+  const question = reteach.plan.cousin;
+  const score = scoreState(state, QUESTIONS);
+  const feedback = reteach.feedback;
+  const media = lessonMedia(question);
+  const storyFirst = question.visual?.type === "story" || (!question.visual && question.passage);
+  return el("section", { class: "card", "data-screen": "cousin", "data-skill": question.skill, "data-kind": question.kind }, [
+    el("p", { class: "eyebrow" }, "Similar question"),
+    el("p", { class: "status", "data-score-hold": `${score.correct}/${score.total}` }, `Practice only. Scored result stays ${score.correct} of ${score.total}.`),
+    storyFirst ? media : "",
+    el("p", { class: "prompt" }, question.prompt),
+    storyFirst ? "" : media,
+    draftControls(question, reteach.picked, Boolean(feedback), (value) => { reteach.picked = value; render(); }),
+    feedback ? practiceResult(question, feedback) : "",
+    el("div", { class: "stack" }, [
+      feedback
+        ? el("button", { class: "primary", type: "button", "data-cousin-done": "true", onClick: finishReteach }, "Keep going")
+        : el("button", { class: "primary", type: "button", "data-submit": "true", disabled: canonical(question, reteach.picked) ? null : "true", onClick: gradeCousin }, "Check"),
+    ]),
+  ]);
+}
+
+function gradeCousin() {
+  const question = reteach.plan.cousin;
+  const result = answerCousin(question, reteach.picked);
+  if (!result.ok) return;
+  reteach.feedback = result;
+  if (!result.written && result.correct) playCue("right", localStorage);
+  else if (!result.written) playCue("miss", localStorage);
+  render();
+}
+
+function finishReteach() {
+  const next = reteach;
+  reteach = null;
+  if (next?.goResults) {
+    if (next.party) {
+      playCue("party", localStorage);
+      party = true;
+    }
+    screen = "results";
+    render();
+    return;
+  }
+  index = next?.nextIndex ?? index;
+  screen = "question";
+  render();
+}
+
+function draftControls(question, picked, locked, onPick) {
+  if (question.kind === "numeric") {
+    return el("div", {}, [
+      el("div", { class: "digits", "aria-live": "polite" }, picked || " "),
+      locked ? "" : draftKeypad((key) => {
+        onPick(key === "delete" ? backspaceDigit(picked) : applyDigit(picked, key));
+      }),
+    ]);
+  }
+  const choices = question.kind === "true_false"
+    ? [{ id: "true", label: "True" }, { id: "false", label: "False" }]
+    : question.choices;
+  return el("div", { class: "choices", role: "group", "aria-label": "Answers" }, choices.map((choice) => {
+    const pressed = picked === choice.id;
+    return el("button", {
+      type: "button",
+      class: `choice${pressed ? " selected" : ""}`,
+      "aria-pressed": pressed ? "true" : "false",
+      disabled: locked ? "true" : null,
+      onClick: () => { if (!locked) onPick(choice.id); },
+    }, choice.label);
+  }));
+}
+
+function draftKeypad(onType) {
+  return el("div", { class: "keypad" }, numberKeys((key) => el("button", {
+    type: "button",
+    class: key === "delete" ? "key ghost" : "key",
+    "aria-label": key === "delete" ? "Delete" : null,
+    onClick: () => onType(key),
+  }, key === "delete" ? "Delete" : key)));
+}
+
+function lessonMedia(question) {
+  if (question.visual) return renderLessonVisual(question.visual);
+  if (question.passage) return renderLessonVisual({ type: "story", title: "Read", lines: [question.passage], alt: question.passage });
+  return "";
+}
+
+function renderLessonVisual(visual) {
+  if (!visual) return "";
+  const wrap = el("figure", { class: "figure lesson-visual", "data-visual": visual.type });
+  wrap.append(drawLessonVisual(visual));
+  if (visual.alt) wrap.append(el("figcaption", { class: "visually-hidden" }, visual.alt));
+  return wrap;
+}
+
+function drawLessonVisual(visual) {
+  if (visual.type === "groups") return drawGroups(visual);
+  if (visual.type === "array") return drawArray(visual);
+  if (visual.type === "balance") return drawBalance(visual);
+  if (visual.type === "bar") return drawBar(visual);
+  if (visual.type === "line") return drawLine(visual);
+  if (visual.type === "clock") return drawClock(visual.hour, visual.minute, visual.label);
+  if (visual.type === "clocks") return drawClocks(visual);
+  if (visual.type === "grid") return drawGrid(visual);
+  if (visual.type === "rect") return drawRect(visual);
+  if (visual.type === "equation") return drawEquation(visual);
+  if (visual.type === "place") return drawPlace(visual);
+  if (visual.type === "ladder") return drawLadder(visual);
+  if (visual.type === "story") return drawStory(visual);
+  return el("div", {});
+}
+
+function addStud(svg, x, y, width, height, fill) {
+  svg.append(svgEl("rect", { x, y, width, height, rx: Math.max(3, height * 0.18), fill, stroke: "#1c2430", "stroke-width": 2 }));
+  const radius = Math.max(2, Math.min(5, height * 0.16));
+  svg.append(svgEl("circle", { cx: x + width * 0.32, cy: y + height * 0.32, r: radius, fill: "#fff", opacity: "0.85" }));
+  svg.append(svgEl("circle", { cx: x + width * 0.68, cy: y + height * 0.32, r: radius, fill: "#fff", opacity: "0.85" }));
+}
+
+function drawGroups(visual) {
+  const groups = Math.max(1, visual.groups);
+  const each = Math.max(1, visual.each);
+  const cols = each <= 8 ? each : 6;
+  const studRows = Math.ceil(each / cols);
+  const studW = 26;
+  const studH = 20;
+  const gap = 6;
+  const groupW = cols * (studW + gap) + 16;
+  const groupH = studRows * (studH + gap) + 16;
+  const perRow = Math.min(groups, 4);
+  const groupRows = Math.ceil(groups / perRow);
+  const width = perRow * (groupW + 12) + 8;
+  const height = groupRows * (groupH + 12) + 8;
+  const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, class: "drawing", role: "img", "aria-hidden": "true" });
+  const fills = ["#c62828", "#1565c0", "#1b7a32", "#f5c400"];
+  for (let group = 0; group < groups; group += 1) {
+    const gx = 6 + (group % perRow) * (groupW + 12);
+    const gy = 6 + Math.floor(group / perRow) * (groupH + 12);
+    svg.append(svgEl("rect", { x: gx, y: gy, width: groupW, height: groupH, rx: 12, fill: "#fff", stroke: "#b7b1a6", "stroke-width": 3 }));
+    for (let item = 0; item < each; item += 1) {
+      addStud(
+        svg,
+        gx + 8 + (item % cols) * (studW + gap),
+        gy + 8 + Math.floor(item / cols) * (studH + gap),
+        studW,
+        studH,
+        fills[group % fills.length],
+      );
+    }
+  }
+  return svg;
+}
+
+function drawArray(visual) {
+  const rows = visual.rows;
+  const cols = visual.cols;
+  const size = Math.max(16, Math.min(36, Math.floor(380 / cols) - 4));
+  const gap = 4;
+  const width = cols * (size + gap) + 16;
+  const height = rows * (size + gap) + 16;
+  const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, class: "drawing", role: "img", "aria-hidden": "true" });
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      addStud(svg, 8 + col * (size + gap), 8 + row * (size + gap), size, size * 0.78, (row + col) % 2 ? "#1565c0" : "#c62828");
+    }
+  }
+  return svg;
+}
+
+function drawBalance(visual) {
+  const svg = svgEl("svg", { viewBox: "0 0 420 150", class: "drawing", role: "img", "aria-hidden": "true" });
+  svg.append(svgEl("rect", { x: 196, y: 36, width: 28, height: 78, rx: 6, fill: "#3e4654" }));
+  svg.append(svgEl("rect", { x: 30, y: 22, width: 360, height: 16, rx: 6, fill: "#f5c400", stroke: "#1c2430", "stroke-width": 2 }));
+  for (const [x, label] of [[18, visual.left], [222, visual.right]]) {
+    svg.append(svgEl("rect", { x, y: 48, width: 180, height: 58, rx: 12, fill: "#fff", stroke: "#1c2430", "stroke-width": 3 }));
+    const text = svgEl("text", { x: x + 90, y: 86, "text-anchor": "middle", "font-size": 26, "font-weight": "700", fill: "#1c2430" });
+    text.textContent = label;
+    svg.append(text);
+  }
+  const mark = svgEl("text", { x: 210, y: 142, "text-anchor": "middle", "font-size": 28, "font-weight": "700", fill: visual.equal ? "#1b7a32" : "#c62828" });
+  mark.textContent = visual.equal ? "=" : "≠";
+  svg.append(mark);
+  return svg;
+}
+
+function drawBar(visual) {
+  const parts = visual.parts;
+  const svg = svgEl("svg", { viewBox: "0 0 420 110", class: "drawing", role: "img", "aria-hidden": "true" });
+  svg.append(svgEl("rect", { x: 8, y: 16, width: 404, height: 54, rx: 12, fill: "#e8d7b8", stroke: "#5a4630", "stroke-width": 3 }));
+  const gap = parts > 6 ? 3 : 5;
+  const inner = 388 - gap * (parts - 1);
+  const cell = inner / parts;
+  for (let index = 0; index < parts; index += 1) {
+    svg.append(svgEl("rect", {
+      x: 16 + index * (cell + gap),
+      y: 24,
+      width: Math.max(4, cell),
+      height: 38,
+      rx: 6,
+      fill: index < visual.shaded ? "#1565c0" : "#fff",
+      stroke: "#1c2430",
+      "stroke-width": 2,
+    }));
+  }
+  if (visual.label) {
+    const text = svgEl("text", { x: 210, y: 98, "text-anchor": "middle", "font-size": 24, "font-weight": "700", fill: "#1c2430" });
+    text.textContent = visual.label;
+    svg.append(text);
+  }
+  return svg;
+}
+
+function drawLine(visual) {
+  const svg = svgEl("svg", { viewBox: "0 0 420 120", class: "drawing", role: "img", "aria-hidden": "true" });
+  svg.append(svgEl("line", { x1: 36, y1: 58, x2: 384, y2: 58, stroke: "#1c2430", "stroke-width": 4 }));
+  const span = visual.max - visual.min || 1;
+  for (const tick of [visual.min, visual.max]) {
+    const x = 36 + ((tick - visual.min) / span) * 348;
+    svg.append(svgEl("line", { x1: x, y1: 46, x2: x, y2: 72, stroke: "#1c2430", "stroke-width": 3 }));
+    const text = svgEl("text", { x, y: 98, "text-anchor": "middle", "font-size": 20, "font-weight": "700", fill: "#1c2430" });
+    text.textContent = String(tick);
+    svg.append(text);
+  }
+  const dotX = 36 + ((visual.dot - visual.min) / span) * 348;
+  svg.append(svgEl("circle", { cx: dotX, cy: 58, r: 9, fill: "#c62828", stroke: "#1c2430", "stroke-width": 2 }));
+  if (visual.label) {
+    const label = svgEl("text", { x: dotX, y: 28, "text-anchor": "middle", "font-size": 20, "font-weight": "700", fill: "#c62828" });
+    label.textContent = visual.label;
+    svg.append(label);
+  }
+  return svg;
+}
+
+function drawClock(hour, minute, label) {
+  const svg = svgEl("svg", { viewBox: "0 0 180 200", class: "drawing clock-face", role: "img", "aria-hidden": "true" });
+  svg.append(svgEl("circle", { cx: 90, cy: 86, r: 70, fill: "#fff", stroke: "#1c2430", "stroke-width": 4 }));
+  for (const mark of [12, 3, 6, 9]) {
+    const angle = (mark / 12) * Math.PI * 2 - Math.PI / 2;
+    const text = svgEl("text", {
+      x: 90 + Math.cos(angle) * 50,
+      y: 86 + Math.sin(angle) * 50 + 6,
+      "text-anchor": "middle",
+      "font-size": 16,
+      "font-weight": "700",
+      fill: "#1c2430",
+    });
+    text.textContent = String(mark);
+    svg.append(text);
+  }
+  svg.append(svgEl("line", {
+    x1: 90, y1: 86, x2: 90, y2: 34,
+    stroke: "#1565c0", "stroke-width": 4, "stroke-linecap": "round",
+    transform: `rotate(${minute * 6} 90 86)`,
+  }));
+  svg.append(svgEl("line", {
+    x1: 90, y1: 86, x2: 90, y2: 48,
+    stroke: "#c62828", "stroke-width": 6, "stroke-linecap": "round",
+    transform: `rotate(${(hour % 12) * 30 + minute * 0.5} 90 86)`,
+  }));
+  svg.append(svgEl("circle", { cx: 90, cy: 86, r: 5, fill: "#1c2430" }));
+  if (label) {
+    const text = svgEl("text", { x: 90, y: 184, "text-anchor": "middle", "font-size": 24, "font-weight": "700", fill: "#1c2430" });
+    text.textContent = label;
+    svg.append(text);
+  }
+  return svg;
+}
+
+function drawClocks(visual) {
+  const wrap = el("div", { class: "clock-row" });
+  for (const clock of visual.clocks) wrap.append(drawClock(clock.hour, clock.minute, clock.label));
+  return wrap;
+}
+
+function drawGrid(visual) {
+  const max = visual.max || 8;
+  const cell = 32;
+  const origin = 36;
+  const size = origin + max * cell + 24;
+  const svg = svgEl("svg", { viewBox: `0 0 ${size} ${size}`, class: "drawing", role: "img", "aria-hidden": "true" });
+  for (let n = 0; n <= max; n += 1) {
+    const pos = origin + n * cell;
+    svg.append(svgEl("line", { x1: origin, y1: pos, x2: origin + max * cell, y2: pos, stroke: "#d9d3c8", "stroke-width": 2 }));
+    svg.append(svgEl("line", { x1: pos, y1: origin, x2: pos, y2: origin + max * cell, stroke: "#d9d3c8", "stroke-width": 2 }));
+  }
+  svg.append(svgEl("line", { x1: origin, y1: origin + max * cell, x2: origin + max * cell + 10, y2: origin + max * cell, stroke: "#1c2430", "stroke-width": 3 }));
+  svg.append(svgEl("line", { x1: origin, y1: origin + max * cell, x2: origin, y2: origin - 10, stroke: "#1c2430", "stroke-width": 3 }));
+  for (let n = 0; n <= max; n += 1) {
+    const across = svgEl("text", { x: origin + n * cell, y: origin + max * cell + 16, "text-anchor": "middle", "font-size": 12, fill: "#1c2430" });
+    across.textContent = String(n);
+    const up = svgEl("text", { x: origin - 8, y: origin + (max - n) * cell + 4, "text-anchor": "end", "font-size": 12, fill: "#1c2430" });
+    up.textContent = String(n);
+    svg.append(across, up);
+  }
+  const px = origin + visual.x * cell;
+  const py = origin + (max - visual.y) * cell;
+  svg.append(svgEl("circle", { cx: px, cy: py, r: 7, fill: "#c62828", stroke: "#1c2430", "stroke-width": 2 }));
+  const name = svgEl("text", { x: px + 10, y: py - 8, "font-size": 16, "font-weight": "700", fill: "#c62828" });
+  name.textContent = visual.label || "A";
+  svg.append(name);
+  return svg;
+}
+
+function drawRect(visual) {
+  const cols = visual.cols;
+  const rows = visual.rows;
+  const cell = Math.max(12, Math.min(32, Math.floor(360 / cols) - 2, Math.floor(200 / rows) - 2));
+  const width = cols * cell + 36;
+  const height = rows * cell + 36;
+  const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, class: "drawing", role: "img", "aria-hidden": "true" });
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      svg.append(svgEl("rect", {
+        x: 24 + col * cell,
+        y: 8 + row * cell,
+        width: cell - 2,
+        height: cell - 2,
+        fill: "#f5c400",
+        stroke: "#1c2430",
+        "stroke-width": 1.5,
+      }));
+    }
+  }
+  const across = svgEl("text", { x: 24 + (cols * cell) / 2, y: height - 8, "text-anchor": "middle", "font-size": 16, "font-weight": "700", fill: "#1c2430" });
+  across.textContent = String(cols);
+  const up = svgEl("text", { x: 12, y: 8 + (rows * cell) / 2, "text-anchor": "middle", "font-size": 16, "font-weight": "700", fill: "#1c2430" });
+  up.textContent = String(rows);
+  svg.append(across, up);
+  return svg;
+}
+
+function drawEquation(visual) {
+  const card = el("div", { class: "equation-card" });
+  for (const line of visual.lines) card.append(el("p", { class: "equation-line" }, line));
+  return card;
+}
+
+function drawPlace(visual) {
+  const card = el("div", { class: "equation-card" });
+  card.append(el("p", { class: "equation-line" }, visual.number));
+  card.append(el("p", {}, `Look at the ${visual.place} place.`));
+  return card;
+}
+
+function drawLadder(visual) {
+  const svg = svgEl("svg", { viewBox: "0 0 360 190", class: "drawing", role: "img", "aria-hidden": "true" });
+  const colors = ["#1565c0", "#f5c400", "#c62828"];
+  visual.words.forEach((word, index) => {
+    const bar = 46 + index * 30;
+    const y = 150 - bar;
+    svg.append(svgEl("rect", { x: 24 + index * 114, y, width: 96, height: bar, rx: 8, fill: colors[index % colors.length], stroke: "#1c2430", "stroke-width": 2 }));
+    const text = svgEl("text", { x: 72 + index * 114, y: 176, "text-anchor": "middle", "font-size": word.length > 9 ? 12 : 16, "font-weight": "700", fill: "#1c2430" });
+    text.textContent = word;
+    svg.append(text);
+  });
+  return svg;
+}
+
+function drawStory(visual) {
+  const card = el("div", { class: "story-card" });
+  if (visual.title) card.append(el("p", { class: "story-title" }, visual.title));
+  for (const line of visual.lines || []) card.append(storyParagraph(line, visual.mark));
+  return card;
+}
+
+function storyParagraph(line, mark) {
+  const paragraph = el("p", {});
+  if (!mark || !line.includes(mark)) {
+    paragraph.append(line);
+    return paragraph;
+  }
+  const start = line.indexOf(mark);
+  paragraph.append(line.slice(0, start));
+  paragraph.append(el("mark", { class: "story-mark" }, mark));
+  paragraph.append(line.slice(start + mark.length));
+  return paragraph;
+}
+
+initAccount();
 render();

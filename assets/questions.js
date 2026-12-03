@@ -1,6 +1,8 @@
 export const QUESTIONS = [
   {
     id: "q1",
+    skill: "times_as_long",
+    style: "equation_choice",
     kind: "choice",
     prompt: "A rope is 7 centimeters long. A hose is 6 times as long as the rope. Which equation gives the hose's length, h, in centimeters?",
     choices: [
@@ -14,6 +16,8 @@ export const QUESTIONS = [
   },
   {
     id: "q2",
+    skill: "skip_counting",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "Count by nines. What number is missing? 9, 18, 27, ____, 45",
     answer: "36",
@@ -21,6 +25,8 @@ export const QUESTIONS = [
   },
   {
     id: "q3",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "What is 9 × 6?",
     answer: "54",
@@ -28,6 +34,8 @@ export const QUESTIONS = [
   },
   {
     id: "q4",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "What is 7 × 8?",
     answer: "56",
@@ -35,6 +43,8 @@ export const QUESTIONS = [
   },
   {
     id: "q5",
+    skill: "commutative_property",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? 6 × 9 = 9 × 6",
     answer: "true",
@@ -42,6 +52,8 @@ export const QUESTIONS = [
   },
   {
     id: "q6",
+    skill: "commutative_property",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? 12 − 5 = 5 − 12",
     answer: "false",
@@ -49,6 +61,8 @@ export const QUESTIONS = [
   },
   {
     id: "q7",
+    skill: "equivalent_products",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? 4 × 9 = 6 × 6",
     answer: "true",
@@ -56,6 +70,8 @@ export const QUESTIONS = [
   },
   {
     id: "q8",
+    skill: "commutative_property",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "8 × 3 = ____ × 8. What number goes in the blank?",
     answer: "3",
@@ -63,6 +79,8 @@ export const QUESTIONS = [
   },
   {
     id: "q9",
+    skill: "equivalent_products",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "5 × 6 = 10 × ____. What number goes in the blank?",
     answer: "3",
@@ -70,12 +88,16 @@ export const QUESTIONS = [
   },
   {
     id: "q10",
+    skill: "equivalent_products",
+    style: "written_explain",
     kind: "written",
     prompt: "A student says, “I know 3 × 4 = 12, so 6 × 8 = 24.” Both factors were doubled, and the product was doubled too. Write a sentence that tells whether this is right and why.",
     example: "That is not right. Both factors doubled, so the product becomes 4 times as large. 12 × 4 = 48, and 6 × 8 = 48.",
   },
   {
     id: "q11",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "What is 9 × 7?",
     answer: "63",
@@ -83,6 +105,8 @@ export const QUESTIONS = [
   },
   {
     id: "q12",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "What is 8 × 10?",
     answer: "80",
@@ -90,6 +114,8 @@ export const QUESTIONS = [
   },
   {
     id: "q13",
+    skill: "missing_factor",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "6 × ____ = 48. What number goes in the blank?",
     answer: "8",
@@ -97,6 +123,8 @@ export const QUESTIONS = [
   },
   {
     id: "q14",
+    skill: "missing_factor",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "54 = ____ × 9. What number goes in the blank?",
     answer: "6",
@@ -104,6 +132,8 @@ export const QUESTIONS = [
   },
   {
     id: "q15",
+    skill: "unit_price",
+    style: "array_figure",
     kind: "numeric",
     prompt: "Stamps are arranged in 4 columns and 3 rows. Each stamp costs 5¢. How many cents do all of the stamps cost?",
     figure: "stamps",
@@ -113,6 +143,8 @@ export const QUESTIONS = [
   },
   {
     id: "q16",
+    skill: "unit_price",
+    style: "word_problem",
     kind: "numeric",
     prompt: "There are 6 boxes of markers. Each box costs $4. How many dollars do they cost altogether?",
     answer: "24",
@@ -120,6 +152,8 @@ export const QUESTIONS = [
   },
   {
     id: "q17",
+    skill: "unit_price",
+    style: "equation_choice",
     kind: "choice",
     prompt: "There are 7 packs of cards. Each pack costs $3. Which equation matches the story?",
     choices: [
@@ -133,12 +167,16 @@ export const QUESTIONS = [
   },
   {
     id: "q18",
+    skill: "unit_price",
+    style: "written_explain",
     kind: "written",
     prompt: "8 notebooks cost $40 altogether. Each notebook costs the same amount. Write a sentence that tells the price of 1 notebook and how you know.",
     example: "One notebook costs $5 because 40 ÷ 8 = 5.",
   },
   {
     id: "q19",
+    skill: "array_total",
+    style: "array_figure",
     kind: "numeric",
     prompt: "Paper covers the middle of this square tile grid. How many tiles are in the whole grid, including the covered ones?",
     figure: "tiles5",
@@ -148,6 +186,8 @@ export const QUESTIONS = [
   },
   {
     id: "q20",
+    skill: "times_as_long",
+    style: "word_problem",
     kind: "numeric",
     prompt: "A small fish is 6 centimeters long. A large fish is 4 times as long. How many centimeters long is the large fish?",
     figure: "fish",
@@ -157,6 +197,8 @@ export const QUESTIONS = [
   },
   {
     id: "q21",
+    skill: "unit_price",
+    style: "equation_choice",
     kind: "choice",
     prompt: "6 shirts cost $18 altogether. Each shirt costs the same amount. Which equation shows the price of 1 shirt?",
     choices: [
@@ -170,6 +212,8 @@ export const QUESTIONS = [
   },
   {
     id: "q22",
+    skill: "equal_groups",
+    style: "word_problem",
     kind: "numeric",
     prompt: "A wagon has 4 wheels. How many wheels are on 7 wagons?",
     answer: "28",
@@ -177,6 +221,8 @@ export const QUESTIONS = [
   },
   {
     id: "q23",
+    skill: "equal_groups",
+    style: "array_figure",
     kind: "numeric",
     prompt: "Each basket holds 8 apples. How many apples are in 6 baskets?",
     figure: "baskets",
@@ -186,6 +232,8 @@ export const QUESTIONS = [
   },
   {
     id: "q24",
+    skill: "equivalent_products",
+    style: "written_explain",
     kind: "written",
     prompt: "You know 2 × 8 = 16. Write a sentence that tells how to use that fact to find 4 × 8.",
     example: "Double 16, because 4 is double 2 and the 8 stays the same. 4 × 8 = 32.",

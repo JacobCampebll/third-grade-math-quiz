@@ -1,6 +1,8 @@
 export const QUESTIONS = [
   {
     id: "q1",
+    skill: "times_as_long",
+    style: "equation_choice",
     kind: "choice",
     prompt: "A crayon is 8 centimeters long. A pencil is 4 times as long as the crayon. Which equation gives the pencil's length, p, in centimeters?",
     choices: [
@@ -14,6 +16,8 @@ export const QUESTIONS = [
   },
   {
     id: "q2",
+    skill: "skip_counting",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "Count by sixes. What number is missing? 6, 12, 18, ____, 30",
     answer: "24",
@@ -21,6 +25,8 @@ export const QUESTIONS = [
   },
   {
     id: "q3",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "What is 7 × 6?",
     answer: "42",
@@ -28,6 +34,8 @@ export const QUESTIONS = [
   },
   {
     id: "q4",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "What is 8 × 6?",
     answer: "48",
@@ -35,6 +43,8 @@ export const QUESTIONS = [
   },
   {
     id: "q5",
+    skill: "commutative_property",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? 4 × 3 = 3 × 4",
     answer: "true",
@@ -42,6 +52,8 @@ export const QUESTIONS = [
   },
   {
     id: "q6",
+    skill: "commutative_property",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? 9 − 4 = 4 − 9",
     answer: "false",
@@ -49,6 +61,8 @@ export const QUESTIONS = [
   },
   {
     id: "q7",
+    skill: "equivalent_products",
+    style: "true_false",
     kind: "true_false",
     prompt: "True or false? 2 × 8 = 4 × 4",
     answer: "true",
@@ -56,6 +70,8 @@ export const QUESTIONS = [
   },
   {
     id: "q8",
+    skill: "commutative_property",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "3 × 7 = ____ × 3. What number goes in the blank?",
     answer: "7",
@@ -63,6 +79,8 @@ export const QUESTIONS = [
   },
   {
     id: "q9",
+    skill: "equivalent_products",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "2 × 10 = 4 × ____. What number goes in the blank?",
     answer: "5",
@@ -70,6 +88,8 @@ export const QUESTIONS = [
   },
   {
     id: "q10",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "What is 3 × 6?",
     answer: "18",
@@ -77,6 +97,8 @@ export const QUESTIONS = [
   },
   {
     id: "q11",
+    skill: "multiplication_facts",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "What is 5 × 10?",
     answer: "50",
@@ -84,6 +106,8 @@ export const QUESTIONS = [
   },
   {
     id: "q12",
+    skill: "missing_factor",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "2 × ____ = 16. What number goes in the blank?",
     answer: "8",
@@ -91,6 +115,8 @@ export const QUESTIONS = [
   },
   {
     id: "q13",
+    skill: "missing_factor",
+    style: "fact_fluency",
     kind: "numeric",
     prompt: "12 = ____ × 2. What number goes in the blank?",
     answer: "6",
@@ -98,6 +124,8 @@ export const QUESTIONS = [
   },
   {
     id: "q14",
+    skill: "unit_price",
+    style: "array_figure",
     kind: "numeric",
     prompt: "Each sticker costs 4¢. How many cents do all of these stickers cost?",
     figure: "stickers",
@@ -107,6 +135,8 @@ export const QUESTIONS = [
   },
   {
     id: "q15",
+    skill: "unit_price",
+    style: "word_problem",
     kind: "numeric",
     prompt: "There are 5 bags of treats. Each bag costs $2. How many dollars do they cost altogether?",
     answer: "10",
@@ -114,6 +144,8 @@ export const QUESTIONS = [
   },
   {
     id: "q16",
+    skill: "unit_price",
+    style: "equation_choice",
     kind: "choice",
     prompt: "There are 5 bags of treats. Each bag costs $2. Which equation matches the story?",
     choices: [
@@ -127,6 +159,8 @@ export const QUESTIONS = [
   },
   {
     id: "q17",
+    skill: "unit_price",
+    style: "word_problem",
     kind: "numeric",
     prompt: "4 toys cost $12 altogether. Each toy costs the same amount. How many dollars does 1 toy cost?",
     answer: "3",
@@ -134,6 +168,8 @@ export const QUESTIONS = [
   },
   {
     id: "q18",
+    skill: "unit_price",
+    style: "equation_choice",
     kind: "choice",
     prompt: "4 toys cost $12 altogether. Each toy costs the same amount. Which equation shows the price of 1 toy?",
     choices: [
@@ -147,6 +183,8 @@ export const QUESTIONS = [
   },
   {
     id: "q19",
+    skill: "array_total",
+    style: "array_figure",
     kind: "numeric",
     prompt: "How many tiles are in this whole grid?",
     figure: "tiles",
@@ -156,6 +194,8 @@ export const QUESTIONS = [
   },
   {
     id: "q20",
+    skill: "times_as_long",
+    style: "word_problem",
     kind: "numeric",
     prompt: "A small leaf is 5 centimeters long. A large leaf is 3 times as long. How many centimeters long is the large leaf?",
     figure: "leaves",
@@ -165,6 +205,8 @@ export const QUESTIONS = [
   },
   {
     id: "q21",
+    skill: "equivalent_products",
+    style: "equation_choice",
     kind: "choice",
     prompt: "A student says, “I know 2 × 4 = 8, so 4 × 8 = 16.” The student doubled both factors and then doubled the product. Is that right?",
     choices: [
@@ -178,6 +220,8 @@ export const QUESTIONS = [
   },
   {
     id: "q22",
+    skill: "equal_groups",
+    style: "word_problem",
     kind: "numeric",
     prompt: "A tricycle has 3 wheels. How many wheels are on 5 tricycles?",
     answer: "15",
@@ -185,6 +229,8 @@ export const QUESTIONS = [
   },
   {
     id: "q23",
+    skill: "equivalent_products",
+    style: "equation_choice",
     kind: "choice",
     prompt: "You know 2 × 7 = 14. Which choice uses that fact to find 4 × 7?",
     choices: [
@@ -198,6 +244,8 @@ export const QUESTIONS = [
   },
   {
     id: "q24",
+    skill: "equal_groups",
+    style: "array_figure",
     kind: "numeric",
     prompt: "Each car has 4 tires. How many tires are on 3 cars?",
     figure: "cars",

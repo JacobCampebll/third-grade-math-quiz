@@ -1,10 +1,28 @@
-const CACHE_NAME = "g3-study-v5";
+const CACHE_NAME = "g3-study-v11";
+
+// A document is this worker's own directory (with or without a trailing
+// slash) or any HTML file. The directory is "/" at the site root and the
+// folder that contains these files when the site is served from a subpath.
+function isAppDocument(pathname, scopeHref) {
+  if (pathname.endsWith(".html")) return true;
+  const scopePath = new URL(scopeHref).pathname;
+  if (pathname === scopePath) return true;
+  if (scopePath.length > 1 && scopePath.endsWith("/") && pathname === scopePath.slice(0, -1)) {
+    return true;
+  }
+  return false;
+}
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./assets/styles.css?v=study5",
-  "./assets/quiz.js?v=study5",
+  "./assets/styles.css?v=study9",
+  "./assets/quiz.js?v=study9",
+  "./assets/lessons.js?v=study9",
+  "./assets/fun.js?v=study8",
+  "./assets/account.js?v=study7",
+  "./assets/supabase-config.js?v=study7",
+  "./assets/supabase.js?v=study6",
   "./assets/questions.js?v=study5",
   "./assets/questions-r1.js?v=study5",
   "./assets/questions-r3.js?v=study5",
@@ -40,7 +58,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  const isHtml = request.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/third-grade-math-quiz/") || url.pathname.endsWith("/third-grade-math-quiz");
+  const isHtml = request.mode === "navigate" || isAppDocument(url.pathname, self.registration.scope);
   if (isHtml) {
     event.respondWith(
       fetch(request).then((response) => {
