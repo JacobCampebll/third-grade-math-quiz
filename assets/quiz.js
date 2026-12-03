@@ -128,6 +128,20 @@ import {
   remoteGymReport,
   writeDeviceRole,
 } from "./device-role.js?v=study17";
+import {
+  FLASH_DECKS,
+  deckById,
+  cardById,
+  gradeCard,
+  loadFlash,
+  masteredCount,
+  rememberCard,
+  saveFlash,
+  savePick,
+  startRun,
+  requeue,
+} from "./flashcards.js?v=study18";
+import { cueFor, renderFlashCard, renderFlashDecks } from "./flash-play.js?v=study18";
 import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study13";
 import { PASSAGE_SETS } from "./passages.js?v=study13";
 import {
@@ -204,6 +218,7 @@ let dinoBadgeBefore = [];
 let colorPackId = "";
 let colorId = "";
 let colorBadgeBefore = [];
+let flashRun = null;
 let fxTimer = 0;
 let fxStamp = 0;
 const account = {
@@ -446,6 +461,19 @@ function renderHome() {
         name: "Vocabulary",
         note: peek(SETS.vocab),
         onClick: () => openSet(SETS.vocab),
+      }),
+    ]),
+    el("h2", {}, "Flash Cards"),
+    el("p", { class: "section-note" }, "One card at a time. Flip it to check."),
+    el("div", { class: "cards" }, [
+      tile({
+        attrs: { "data-flash": "menu" },
+        tone: "yellow",
+        art: brickBuild("cards"),
+        kicker: "5 decks",
+        name: "Flash Cards",
+        note: flashMenuNote(),
+        onClick: () => { screen = "flash"; render(); },
       }),
     ]),
   ]);
@@ -1307,6 +1335,7 @@ const BUILDS = {
   dragon: [".....gg.", "....gggo", "g..ggg..", "gggggg..", ".g..g..."],
   dino: ["..ggg..", ".ggggg.", "ggggggg", ".g.r.g.", "g.....g"],
   ornament: ["..r.r..", ".rrrrr.", "rrrrrrr", ".rrrrr.", "..rrr.."],
+  cards: ["yyyyyyy", "ywwwwwy", "ywwwwwy", "ywwwwwy", "yyyyyyy"],
 };
 
 function brickBuild(kind) {
@@ -1565,6 +1594,128 @@ function renderColorPlay() {
     },
     refresh: () => render(),
     badgeNote: () => newBadgeNote(colorBadgeBefore),
+  });
+}
+
+function flashMenuNote() {
+  const mastered = masteredCount(loadFlash(localStorage));
+  if (!mastered) return "120 cards";
+  return `${mastered} of 120 mastered`;
+}
+
+function renderFlashScreen() {
+  const saved = loadFlash(localStorage);
+  return renderFlashDecks({
+    decks: FLASH_DECKS,
+    saved,
+    pick: saved.pick,
+    onOpen: (deckId) => {
+      const deck = deckById(deckId);
+      if (!deck) return;
+      flashRun = startRun(deck);
+      screen = "flashplay";
+      render();
+    },
+    onTogglePick: () => {
+      saveFlash(localStorage, savePick(loadFlash(localStorage), !loadFlash(localStorage).pick));
+      render();
+    },
+    onHome: goHome,
+  });
+}
+
+function awardFlashStar() {
+  const gym = loadGym(localStorage);
+  gymData = { ...gym, stars: gym.stars + 1 };
+  saveGym(localStorage, gymData);
+  window.setTimeout(() => backupNow(true), 0);
+}
+
+function finishFlashAnswer(raw) {
+  if (!flashRun) return;
+  const deck = deckById(flashRun.deckId);
+  const card = cardById(deck, flashRun.current);
+  if (!deck || !card) return;
+  const result = gradeCard(deck, card, raw);
+  if (result.kind === "empty") return;
+  const wasNew = !(loadFlash(localStorage).decks[deck.id]?.mastered || []).includes(card.id);
+  if (result.ok) {
+    if (!flashRun.missed.includes(card.id)) flashRun.firstTry += 1;
+    if (!flashRun.cleared.includes(card.id)) flashRun.cleared.push(card.id);
+    flashRun.queue = flashRun.queue.filter((id) => id !== card.id);
+    const remembered = rememberCard(loadFlash(localStorage), deck.id, card.id, flashRun.queue.length ? 0 : flashRun.firstTry);
+    saveFlash(localStorage, remembered.progress);
+    if (wasNew && remembered.star) awardFlashStar();
+    flashRun.done = flashRun.queue.length === 0;
+    if (flashRun.done) {
+      const saved = rememberCard(loadFlash(localStorage), deck.id, card.id, flashRun.firstTry);
+      saveFlash(localStorage, saved.progress);
+    }
+  } else {
+    if (!flashRun.missed.includes(card.id)) flashRun.missed.push(card.id);
+    flashRun.queue = requeue(flashRun.queue, card.id);
+  }
+  flashRun.result = result;
+  flashRun.phase = "answer";
+  flashRun.fixing = false;
+  cueFor(result, flashRun.done);
+  render();
+}
+
+function renderFlashPlayScreen() {
+  if (!flashRun) return renderFlashScreen();
+  const deck = deckById(flashRun.deckId);
+  const card = cardById(deck, flashRun.current);
+  const saved = loadFlash(localStorage);
+  return renderFlashCard({
+    deck,
+    card,
+    run: flashRun,
+    pick: saved.pick,
+    pickToggle: true,
+    onTogglePick: () => {
+      saveFlash(localStorage, savePick(loadFlash(localStorage), !saved.pick));
+      render();
+    },
+    onKey: (key) => {
+      if (key === "Delete" || key === "⌫") flashRun.draft = flashRun.draft.slice(0, -1);
+      else if (flashRun.draft.length < 24) flashRun.draft += key === "x" ? "x" : key;
+      render();
+    },
+    onSubmit: () => finishFlashAnswer(flashRun.draft),
+    onChoice: (choice) => finishFlashAnswer(choice),
+    onBool: (value) => {
+      const falseOk = card?.a === "False" && value === "False";
+      if (falseOk) {
+        flashRun.fixing = true;
+        flashRun.draft = "";
+        render();
+        return;
+      }
+      finishFlashAnswer(value);
+    },
+    onFixCheck: () => {
+      flashRun.correction = flashRun.draft;
+      finishFlashAnswer("False");
+    },
+    onSkipFix: () => finishFlashAnswer("False"),
+    onNext: () => {
+      if (!flashRun || flashRun.done) {
+        flashRun = null;
+        screen = "flash";
+        render();
+        return;
+      }
+      flashRun.current = flashRun.queue[0];
+      flashRun.phase = "ask";
+      flashRun.draft = "";
+      flashRun.result = null;
+      flashRun.fixing = false;
+      flashRun.correction = "";
+      render();
+    },
+    onBack: () => { flashRun = null; screen = "flash"; render(); },
+    onHome: goHome,
   });
 }
 
@@ -2524,7 +2675,7 @@ function el(tag, attrs = {}, children = []) {
 }
 
 function render() {
-  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay", "colors", "colorpack", "colorplay"].includes(screen);
+  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay", "colors", "colorpack", "colorplay", "flash", "flashplay"].includes(screen);
   if ((screen === "gym" || screen === "gymdone") && !gym) screen = "home";
   if ((screen === "sprint" || screen === "sprintdone") && !sprint) screen = "home";
   document.title = plain ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
@@ -2544,6 +2695,8 @@ function render() {
   else if (screen === "colors") shell.append(renderColorPacks());
   else if (screen === "colorpack") shell.append(renderColorPack());
   else if (screen === "colorplay") shell.append(renderColorPlay());
+  else if (screen === "flash") shell.append(renderFlashScreen());
+  else if (screen === "flashplay") shell.append(renderFlashPlayScreen());
   else if (screen === "reading") shell.append(renderReadingList());
   else if (screen === "gymhome") shell.append(renderGymHome());
   else if (screen === "gym") shell.append(renderGym());

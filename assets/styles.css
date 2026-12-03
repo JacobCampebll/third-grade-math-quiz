@@ -986,6 +986,80 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
 }
 .dino-sheet.is-done .dino-label, .dino-label.is-filled { opacity: 0; }
 .role-pick { margin: 12px 0 16px; }
+
+.flash-stage { perspective: 900px; margin: 12px 0; }
+.flash-flip {
+  display: grid;
+  -webkit-transform-style: preserve-3d;
+  transform-style: preserve-3d;
+  transition: transform 0.45s ease;
+}
+.flash-flip.is-flipped { transform: rotateY(180deg); }
+.flash-flip:not(.is-flipped) .back,
+.flash-flip.is-flipped .front {
+  visibility: hidden;
+  position: absolute;
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  box-shadow: none;
+}
+.flash-side {
+  grid-area: 1 / 1;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 8px 0 rgba(15, 70, 34, 0.16), 0 16px 24px rgba(29, 36, 51, 0.06);
+  padding: 16px;
+}
+.flash-side.back { transform: rotateY(180deg); }
+.flash-prompt { margin: 0 0 12px; font-size: 1.25rem; font-weight: 800; }
+.flash-answer { margin: 4px 0 8px; font-size: clamp(2rem, 6vw, 2.8rem); font-weight: 900; text-align: center; }
+.flash-verdict { margin: 8px 0; font-size: 1.6rem; font-weight: 900; text-align: center; }
+.flash-verdict.is-right { color: var(--green-lip); }
+.flash-verdict.is-miss { color: var(--miss); }
+.flash-nudge, .flash-groups-title { margin: 6px 0; text-align: center; font-weight: 800; }
+.flash-done { margin: 8px 0 0; font-size: 1.5rem; font-weight: 900; text-align: center; }
+.flash-draft {
+  min-height: 64px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: inset 0 0 0 3px var(--line);
+  font-size: 2rem;
+  font-weight: 900;
+  text-align: center;
+}
+.flash-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.flash-key, .flash-choice, .flash-bool-btn, .flash-check {
+  min-height: 64px;
+  min-width: 44px;
+  border: 0;
+  border-radius: 16px;
+  font: inherit;
+  font-weight: 900;
+}
+.flash-key {
+  background: #fff;
+  box-shadow: inset 0 0 0 3px var(--line), 0 5px 0 var(--white-lip);
+  font-size: 1.7rem;
+}
+.flash-key:active { transform: translateY(3px); }
+.flash-key[data-key="Delete"] { font-size: 1.05rem; }
+.flash-check { width: 100%; margin-top: 10px; }
+.flash-choice { width: 100%; font-size: 1.35rem; }
+.flash-bool { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.flash-bool-btn { font-size: 1.6rem; }
+.flash-array { display: block; width: min(100%, 420px); height: auto; margin: 0 auto 12px; }
+.flash-array.is-small { width: min(100%, 280px); }
+.flash-array-wrap { text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .flash-flip { transition: none; }
+}
 .dino-roar {
   position: absolute;
   top: 6px;
