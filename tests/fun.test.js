@@ -29,10 +29,10 @@ test("the brick sound file is in the offline shell", () => {
   const quiz = readFileSync(new URL("../assets/quiz.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../assets/styles.css", import.meta.url), "utf8");
   assert.equal(existsSync(new URL("../assets/fun.js", import.meta.url)), true);
-  assert.match(worker, /g3-study-v10/);
+  assert.match(worker, /g3-study-v11/);
   assert.match(worker, /"\.\/assets\/fun\.js\?v=study8"/);
-  assert.match(html, /assets\/quiz\.js\?v=study8/);
-  assert.match(html, /assets\/styles\.css\?v=study8/);
+  assert.match(html, /assets\/quiz\.js\?v=study9/);
+  assert.match(html, /assets\/styles\.css\?v=study9/);
   assert.match(quiz, /fun\.js\?v=study8/);
   assert.equal(SOUND_PREF_KEY, "g3-sound-v1");
   const blob = [worker, html, quiz, css, readFileSync(new URL("../assets/fun.js", import.meta.url), "utf8")].join("\n");
