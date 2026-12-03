@@ -905,6 +905,61 @@ body[data-screen="pin"] .key:active {
   .row { grid-template-columns: 1fr; }
 }
 
+.set-area { display: grid; gap: 8px; align-content: start; }
+
+.learn-it, .learn-skill { font-size: 1.25rem; }
+
+.learn-skill { text-align: left; }
+
+.lesson-steps, .hint-list {
+  margin: 8px 0 0;
+  padding-left: 1.35em;
+  font-size: 1.25rem;
+}
+
+.lesson-steps li, .hint-list li { margin: 8px 0; }
+
+.hint-list {
+  background: #fff;
+  border-radius: 12px;
+  padding: 12px 14px 12px 2em;
+  box-shadow: inset 0 0 0 3px var(--yellow);
+}
+
+.lesson-visual { margin: 8px 0 16px; }
+
+.lesson-visual .drawing { width: min(100%, 520px); }
+
+.clock-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+}
+
+.clock-row .drawing { width: min(100%, 180px); }
+
+.equation-card, .story-card {
+  background: #fff;
+  border-radius: 14px;
+  padding: 12px 16px;
+  box-shadow: inset 0 2px 0 #fff, 0 6px 0 var(--white-lip);
+}
+
+.equation-line, .story-title {
+  margin: 8px 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.story-card p { margin: 8px 0; font-size: 1.25rem; }
+
+.story-mark {
+  background: var(--yellow);
+  border-radius: 6px;
+  padding: 0 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;

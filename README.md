@@ -6,7 +6,11 @@ Scores stay in this device's local storage. A parent can optionally sign in and 
 
 ## Use it
 
-Open the site, tap **Start quiz**, and answer one question at a time. The number pad is on the page, so the iPad keyboard stays out of the way. Reload the page to continue the same quiz.
+Open the site, tap a set, then **Start**. Answer one question at a time. The number pad is on the page, so the iPad keyboard stays out of the way. Reload the page to continue the same quiz.
+
+**Learn it** sits on each set. A lesson has a picture example, then **Your turn**, which opens hints one at a time. Before the first question, the page offers lessons for skills that have not been opened on this iPad. Those skills are remembered in `g3-lessons-seen-v1`.
+
+A missed scored answer still counts. The page then shows a one-screen recap and one similar question. That similar question is practice only and does not change the saved score.
 
 At the end, the score and the missed questions are shown with explanations. **Practice these questions** checks new tries and does not change the saved score.
 
@@ -29,7 +33,7 @@ Then open `http://127.0.0.1:8765/`.
 
 The site is plain files in this repository (`index.html`, `manifest.json`, `sw.js`, and `assets/`, including the home-screen icons). Manifest and service-worker links are relative to the folder that contains those files, so the same copy works at the site root and under `/third-grade-math-quiz/`.
 
-Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v10`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
+Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v11`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
 
 ## Parent sign-in
 
@@ -37,7 +41,7 @@ Sign-in is optional and lives behind the parent PIN, in **Parent account**. The 
 
 Open that link in the same browser that asked for it. The session is saved on this device and refreshed automatically. On the iPad Home Screen app, open the link from Mail. If Mail opens Safari instead of the app, sign in from Safari. The same link can be pasted into **Parent account** so the Home Screen app gets the session. Use a code only if the email shows one. The Free plan locks email templates unless a custom SMTP provider is added, so the default message is a link and does not include a code.
 
-After sign-in, add or pick a **first name only**. This device remembers that child in `g3-active-profile-v1`. Signing out on one device uses a local sign-out, so the iPad stays signed in. Existing score keys are unchanged: `g3-math-quiz-v1`, `g3-math-quiz-r2`, `g3-math-quiz-r3`, `g3-math-quiz-r4`, `g3-reading-hw9`, `g3-vocab-hw9`, `g3-study-history-v1`, `g3-practice-days-v1`, and `g3-parent-pin`.
+After sign-in, add or pick a **first name only**. This device remembers that child in `g3-active-profile-v1`. Signing out on one device uses a local sign-out, so the iPad stays signed in. Existing score keys are unchanged: `g3-math-quiz-v1`, `g3-math-quiz-r2`, `g3-math-quiz-r3`, `g3-math-quiz-r4`, `g3-reading-hw9`, `g3-vocab-hw9`, `g3-study-history-v1`, `g3-practice-days-v1`, and `g3-parent-pin`. Lessons the child has opened are stored only in `g3-lessons-seen-v1`. Nothing from a lesson is sent to Supabase.
 
 The browser library is the vendored file `assets/supabase.js` (`@supabase/supabase-js` 2.120.0). The page does not load it from a CDN.
 
