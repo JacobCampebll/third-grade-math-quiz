@@ -107,14 +107,14 @@ test("home-screen icons are committed PNGs at the sizes installers expect", () =
 });
 
 test("service worker treats the root and a subpath directory as the app document", () => {
-  assert.match(workerSource, /g3-study-v13/);
+  assert.match(workerSource, /g3-study-v14/);
   assert.match(workerSource, /"\.\/assets\/supabase\.js\?v=study6"/);
   assert.match(workerSource, /"\.\/assets\/account\.js\?v=study7"/);
   assert.match(workerSource, /"\.\/assets\/supabase-config\.js\?v=study7"/);
-  assert.match(workerSource, /"\.\/assets\/quiz\.js\?v=study11"/);
-  assert.match(workerSource, /"\.\/assets\/fun\.js\?v=study11"/);
-  assert.match(workerSource, /"\.\/assets\/lessons\.js\?v=study11"/);
-  assert.match(workerSource, /"\.\/assets\/styles\.css\?v=study11"/);
+  assert.match(workerSource, /"\.\/assets\/quiz\.js\?v=study12"/);
+  assert.match(workerSource, /"\.\/assets\/fun\.js\?v=study12"/);
+  assert.match(workerSource, /"\.\/assets\/lessons\.js\?v=study12"/);
+  assert.match(workerSource, /"\.\/assets\/styles\.css\?v=study12"/);
   for (const match of workerSource.matchAll(/"(\.\/[^"]+)"/g)) {
     const file = match[1].replace(/^\.\//, "").split("?")[0];
     if (!file) continue;
