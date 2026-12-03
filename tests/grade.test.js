@@ -229,8 +229,9 @@ test("site files stay static and label round 2", () => {
   const quiz = readFileSync(new URL("../assets/quiz.js", import.meta.url), "utf8");
   const grade = readFileSync(new URL("../assets/grade.js", import.meta.url), "utf8");
   assert.match(html, /Grade 3 study/);
-  assert.match(html, /href="assets\/styles\.css\?v=study5"/);
-  assert.match(html, /src="assets\/quiz\.js\?v=study5"/);
+  assert.match(html, /href="assets\/styles\.css\?v=study6"/);
+  assert.match(html, /src="assets\/quiz\.js\?v=study7"/);
+  assert.match(html, /src="assets\/supabase\.js\?v=study6"/);
   assert.match(quiz, /questions\.js\?v=study5/);
   assert.match(quiz, /g3-math-quiz-v1/);
   assert.match(quiz, /g3-math-quiz-r3/);
@@ -240,7 +241,7 @@ test("site files stay static and label round 2", () => {
   assert.doesNotMatch(quiz, /removeItem/);
   assert.doesNotMatch(html, /https?:\/\//);
   const blob = [html, quiz, grade, readFileSync(new URL("../assets/questions.js", import.meta.url), "utf8")].join("\n");
-  assert.doesNotMatch(blob, /supabase|jcampbell|service_role|gtag|google-analytics/i);
+  assert.doesNotMatch(blob, /jcampbell|service_role|gtag|google-analytics|cdn\.jsdelivr|unpkg/i);
   assert.doesNotMatch(blob, /Bridges|Mia\b|Nathan/i);
   const manifest = readFileSync(new URL("../manifest.json", import.meta.url), "utf8");
   const worker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
@@ -254,7 +255,7 @@ test("site files stay static and label round 2", () => {
   assert.match(html, /apple-mobile-web-app-capable/);
   assert.match(html, /apple-touch-icon/);
   assert.match(html, /serviceWorker\.register\("sw\.js", \{ scope: "\.\/" \}\)/);
-  assert.match(worker, /g3-study-v7/);
+  assert.match(worker, /g3-study-v9/);
   assert.doesNotMatch(worker, /third-grade-math-quiz/);
   assert.match(worker, /request\.mode === "navigate"/);
 });

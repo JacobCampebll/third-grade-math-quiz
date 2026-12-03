@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createContext, runInContext } from "node:vm";
@@ -107,7 +107,17 @@ test("home-screen icons are committed PNGs at the sizes installers expect", () =
 });
 
 test("service worker treats the root and a subpath directory as the app document", () => {
-  assert.match(workerSource, /g3-study-v7/);
+  assert.match(workerSource, /g3-study-v9/);
+  assert.match(workerSource, /"\.\/assets\/supabase\.js\?v=study6"/);
+  assert.match(workerSource, /"\.\/assets\/account\.js\?v=study7"/);
+  assert.match(workerSource, /"\.\/assets\/supabase-config\.js\?v=study7"/);
+  assert.match(workerSource, /"\.\/assets\/quiz\.js\?v=study7"/);
+  assert.match(workerSource, /"\.\/assets\/styles\.css\?v=study6"/);
+  for (const match of workerSource.matchAll(/"(\.\/[^"]+)"/g)) {
+    const file = match[1].replace(/^\.\//, "").split("?")[0];
+    if (!file) continue;
+    assert.equal(existsSync(new URL(`../${file}`, import.meta.url)), true, match[1]);
+  }
   assert.match(workerSource, /"\.\/assets\/icon-192\.png"/);
   assert.match(workerSource, /"\.\/assets\/icon-512\.png"/);
   assert.match(workerSource, /"\.\/assets\/apple-touch-icon\.png"/);

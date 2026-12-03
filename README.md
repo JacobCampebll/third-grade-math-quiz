@@ -2,7 +2,7 @@
 
 A grade 3 study page with separate Math, Reading, and Vocabulary sets. Each set saves on its own in the browser. Math keeps Round 1, Round 2, Round 3, and adds Round 4. Scored answers and written sentences stay apart. The first submitted answer is the one that counts.
 
-There is no account, no database, and no score is sent anywhere. Scores stay in this device's local storage.
+Scores stay in this device's local storage. A parent can optionally sign in and save a child's first name. That sign-in does not upload scores. If nobody is signed in, or the iPad is offline, the quizzes work the same way.
 
 ## Use it
 
@@ -29,7 +29,43 @@ Then open `http://127.0.0.1:8765/`.
 
 The site is plain files in this repository (`index.html`, `manifest.json`, `sw.js`, and `assets/`, including the home-screen icons). Manifest and service-worker links are relative to the folder that contains those files, so the same copy works at the site root and under `/third-grade-math-quiz/`.
 
-Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v7`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
+Pushing to `main` runs the tests and publishes with GitHub Actions. The service worker cache name is versioned (`g3-study-v9`) so a new deploy can replace an old offline copy. `scripts/write-icons.py` rewrites the PNG icons in `assets/` if they need to be generated again.
+
+## Parent sign-in
+
+Sign-in is optional and lives behind the parent PIN, in **Parent account**. The child never signs in. The parent types an email address and Supabase sends a magic link. The address is not written into the code.
+
+Open that link in the same browser that asked for it. The session is saved on this device and refreshed automatically. On the iPad Home Screen app, open the link from Mail. If Mail opens Safari instead of the app, sign in from Safari. The same link can be pasted into **Parent account** so the Home Screen app gets the session. Use a code only if the email shows one. The Free plan locks email templates unless a custom SMTP provider is added, so the default message is a link and does not include a code.
+
+After sign-in, add or pick a **first name only**. This device remembers that child in `g3-active-profile-v1`. Signing out on one device uses a local sign-out, so the iPad stays signed in. Existing score keys are unchanged: `g3-math-quiz-v1`, `g3-math-quiz-r2`, `g3-math-quiz-r3`, `g3-math-quiz-r4`, `g3-reading-hw9`, `g3-vocab-hw9`, `g3-study-history-v1`, `g3-practice-days-v1`, and `g3-parent-pin`.
+
+The browser library is the vendored file `assets/supabase.js` (`@supabase/supabase-js` 2.120.0). The page does not load it from a CDN.
+
+### Publishable key
+
+The project URL and the publishable key are in `assets/supabase-config.js`. That key is the public client key. Do not replace it with the secret key or the service_role key, and do not put those in Netlify environment variables for this static site.
+
+### Apply the profiles table
+
+`supabase/migrations/0001_profiles.sql` has been applied in the SQL editor for this project. The site does not run it. The table stores `id`, `parent_id`, `first_name`, and `created_at`. Row level security lets the signed-in parent select, insert, update, and delete only rows where `parent_id` is their user id. Anonymous requests are denied.
+
+### Supabase dashboard settings
+
+In project `tefhwaibxjbvlkpkqtfj`:
+
+- **Authentication → URL Configuration.** Site URL: `https://jackson-study.netlify.app/`. Redirect URLs:
+  - `https://jackson-study.netlify.app/**`
+  - `https://jacobcampebll.github.io/third-grade-math-quiz/**` (temporary, so the old iPad app can sign in during the overlap)
+  - `http://127.0.0.1:8765/**`
+  - `http://localhost:8765/**`
+- **Authentication → Sign In / Providers → Email.** Leave Email on. Magic link is the default. Leave "Allow new users to sign up" on until the parent account exists, then turn it off so strangers cannot create accounts.
+- **Email templates.** On the Free plan these stay locked unless custom SMTP is added. Leave the default magic-link message as it is. It contains a link and no numeric code.
+- Do not enable anonymous sign-ins, phone sign-in, or other providers.
+- Stay on the Free plan. Do not add a credit card or a paid add-on. A free project can pause after a week with no traffic. Local quizzes still work while it is paused.
+
+### Later: scores for the signed-in child
+
+Not in this change. The next step can save each answer for the active profile without changing the localStorage keys above. A row needs the profile id, the set id (`r1`, `r2`, `r3`, `r4`, `reading`, `vocab`), and the question id, because Round 1 and Round 2 both use ids such as `q1`. Also store `skill`, `style`, and `kind` from the question. Write the attempt on this iPad first, and upload it only when a session is online. The PIN and the streak stay on the device.
 
 ## Skill and style tags
 

@@ -41,6 +41,26 @@ import {
   recordPracticeDay,
   seedPracticeDays,
 } from "./streak.js?v=study5";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./supabase-config.js?v=study7";
+import {
+  accountView,
+  clearActiveProfile,
+  createProfile,
+  createStudyClient,
+  deleteProfile,
+  fetchProfiles,
+  firstNameError,
+  isSupabaseConfigured,
+  magicLinkRedirect,
+  readActiveProfile,
+  safeAuthMessage,
+  sendMagicLink,
+  signOutLocal,
+  stripAuthParams,
+  verifyEmailCode,
+  verifyPastedLink,
+  writeActiveProfile,
+} from "./account.js?v=study7";
 
 const SETS = {
   r1: { id: "r1", subject: "Math", title: "Math quiz", eyebrow: "Round 1", storageKey: "g3-math-quiz-v1", questions: ROUND1, intro: "24 questions about multiplication. No timer. One question at a time.", passage: "" },
@@ -75,6 +95,22 @@ let pinMode = "unlock";
 let pinDraft = { currentOk: false, next: "" };
 let celebration = null;
 let streakSeeded = false;
+const account = {
+  configured: false,
+  libraryReady: false,
+  client: null,
+  session: null,
+  profiles: [],
+  linkSent: false,
+  email: "",
+  link: "",
+  code: "",
+  name: "",
+  message: "",
+  listError: "",
+  busy: false,
+  confirmRemoveId: "",
+};
 
 function ensureStreakSeed() {
   if (streakSeeded) return;
@@ -120,10 +156,12 @@ function renderCelebration(info) {
 }
 
 function renderHome() {
+  const childName = readActiveProfile(localStorage)?.first_name || "";
   return el("section", { class: "card", "data-screen": "home" }, [
     el("p", { class: "eyebrow" }, "Grade 3"),
     el("h1", {}, "Study"),
     el("p", { class: "lede" }, "Pick a subject. Each one saves on its own on this iPad."),
+    childName ? el("p", { class: "hint", "data-active-child": "true" }, `This iPad is for ${childName}.`) : "",
     streakBadge(),
     el("div", { class: "cards" }, [
       el("button", { type: "button", class: "subject", "data-subject": "math", onClick: () => { screen = "math"; render(); } }, [
@@ -381,12 +419,303 @@ function renderParent() {
     parentStreakLine(),
     report.weeks.length ? trendChart(report) : el("p", {}, "No saved scores yet."),
     el("div", { class: "table-wrap" }, [progressTable(report.rows)]),
+    renderAccount(),
     el("div", { class: "stack" }, [
       el("button", { type: "button", class: "secondary", onClick: () => downloadCsv(report.rows) }, "Export CSV"),
       el("button", { type: "button", class: "secondary", "data-change-pin": "true", onClick: () => { pinMode = "current"; pinBuffer = ""; pinMessage = ""; screen = "pin"; render(); } }, "Change PIN"),
       el("button", { type: "button", class: "primary", onClick: onLock }, "Close"),
     ]),
   ]);
+}
+
+function renderAccount() {
+  const view = accountView({
+    configured: account.configured,
+    libraryReady: account.libraryReady,
+    session: account.session,
+    linkSent: account.linkSent,
+    active: readActiveProfile(localStorage),
+  });
+  const open = view.status === "signed-in" && !view.childName;
+  const body = [el("summary", {}, "Parent account")];
+  if (view.status === "unconfigured") {
+    body.push(el("p", { "data-account-note": "unconfigured" }, "Online sign-in needs the publishable key in assets/supabase-config.js. Until then, nothing is uploaded, and scores stay on this iPad."));
+  } else if (view.status === "library-missing") {
+    body.push(el("p", {}, "The sign-in library did not load. Quizzes on this iPad still work."));
+  } else if (!account.session) {
+    body.push(el("p", {}, "Sign in with an email link. The child does not sign in. Scores stay on this iPad either way."));
+    body.push(el("form", { onSubmit: (event) => { event.preventDefault(); requestMagicLink(); } }, [
+      el("label", { class: "account-label", for: "account-email" }, "Parent email"),
+      el("input", {
+        id: "account-email",
+        class: "account-field",
+        type: "email",
+        inputmode: "email",
+        autocomplete: "email",
+        value: account.email,
+        onInput: (event) => { account.email = event.target.value; },
+      }),
+      el("div", { class: "stack" }, [
+        el("button", { type: "submit", class: "primary", "data-send-link": "true", disabled: account.busy ? "true" : null }, account.busy ? "Sending" : "Email me a sign-in link"),
+      ]),
+    ]));
+    body.push(el("p", { class: "account-note", "data-account-note": "link" }, "Open the link from the email. On the iPad Home Screen app, open it from Mail. If Mail opens Safari instead of the app, sign in from Safari, or paste the link below. Use a code only if the email shows one."));
+    body.push(el("details", { class: "account-extra" }, [
+      el("summary", {}, "Paste a link or a code"),
+      el("form", { onSubmit: (event) => { event.preventDefault(); submitPastedLink(); } }, [
+        el("label", { class: "account-label", for: "account-link" }, "Link from the email"),
+        el("input", {
+          id: "account-link",
+          class: "account-field",
+          type: "url",
+          inputmode: "url",
+          autocomplete: "off",
+          value: account.link,
+          onInput: (event) => { account.link = event.target.value; },
+        }),
+        el("div", { class: "stack" }, [
+          el("button", { type: "submit", class: "secondary", "data-paste-link": "true", disabled: account.busy ? "true" : null }, "Use this link"),
+        ]),
+      ]),
+      el("form", { onSubmit: (event) => { event.preventDefault(); submitEmailCode(); } }, [
+        el("label", { class: "account-label", for: "account-code" }, "Code, if the email shows one"),
+        el("input", {
+          id: "account-code",
+          class: "account-field",
+          type: "text",
+          inputmode: "numeric",
+          autocomplete: "one-time-code",
+          value: account.code,
+          onInput: (event) => { account.code = event.target.value; },
+        }),
+        el("div", { class: "stack" }, [
+          el("button", { type: "submit", class: "secondary", "data-verify-code": "true", disabled: account.busy ? "true" : null }, "Use this code"),
+        ]),
+      ]),
+    ]));
+  } else {
+    body.push(el("p", {}, view.email ? `Signed in as ${view.email}.` : "Signed in."));
+    if (view.childName) body.push(el("p", { "data-using-child": "true" }, `This iPad is for ${view.childName}.`));
+    else body.push(el("p", {}, "Add a first name. That is the child who practices on this iPad."));
+    if (account.listError) body.push(el("p", { class: "account-note", "data-account-error": "true" }, account.listError));
+    body.push(el("div", { class: "stack" }, account.profiles.map((profile) => {
+      const using = view.childName && readActiveProfile(localStorage)?.id === profile.id;
+      if (account.confirmRemoveId === profile.id) {
+        return el("div", { class: "confirm" }, [
+          el("p", {}, `Remove ${profile.first_name}? Scores on this iPad stay.`),
+          el("div", { class: "stack" }, [
+            el("button", { type: "button", class: "secondary", onClick: () => removeProfile(profile.id) }, "Remove"),
+            el("button", { type: "button", class: "secondary", onClick: () => { account.confirmRemoveId = ""; paintAccount(); } }, "Keep"),
+          ]),
+        ]);
+      }
+      return el("div", { class: "stack" }, [
+        el("button", {
+          type: "button",
+          class: using ? "primary" : "secondary",
+          "data-profile-id": profile.id,
+          onClick: () => chooseProfile(profile),
+        }, using ? `${profile.first_name} · this iPad` : `Use ${profile.first_name}`),
+        el("button", { type: "button", class: "text-button", onClick: () => { account.confirmRemoveId = profile.id; paintAccount(); } }, "Remove"),
+      ]);
+    })));
+    body.push(el("form", { onSubmit: (event) => { event.preventDefault(); addProfile(); } }, [
+      el("label", { class: "account-label", for: "account-name" }, "First name"),
+      el("input", {
+        id: "account-name",
+        class: "account-field",
+        type: "text",
+        autocomplete: "given-name",
+        maxlength: "40",
+        value: account.name,
+        onInput: (event) => { account.name = event.target.value; },
+      }),
+      el("div", { class: "stack" }, [
+        el("button", { type: "submit", class: "primary", "data-add-profile": "true", disabled: account.busy ? "true" : null }, "Save this name"),
+      ]),
+    ]));
+    body.push(el("div", { class: "stack" }, [
+      el("button", { type: "button", class: "secondary", "data-sign-out": "true", onClick: signOutHere }, "Sign out on this device"),
+    ]));
+  }
+  if (account.message) body.push(el("p", { class: "account-note", "data-account-message": "true" }, account.message));
+  return el("details", {
+    class: "account-block",
+    "data-account": view.status,
+    open: open ? "true" : null,
+  }, body);
+}
+
+function paintAccount() {
+  if (screen === "home" || screen === "parent") render();
+}
+
+function initAccount() {
+  account.configured = isSupabaseConfigured({ url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY });
+  const created = createStudyClient(globalThis.supabase?.createClient, { url: SUPABASE_URL, anonKey: SUPABASE_ANON_KEY });
+  account.libraryReady = created.reason === "ready" || created.reason === "unconfigured";
+  account.client = created.client;
+  if (!account.client) return;
+  account.client.auth.onAuthStateChange((event, session) => {
+    account.session = session;
+    if (event === "SIGNED_OUT") account.profiles = [];
+    if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
+      setTimeout(() => { refreshProfiles(); }, 0);
+    }
+    paintAccount();
+  });
+  account.client.auth.getSession().then(({ data }) => {
+    account.session = data?.session || null;
+    stripAuthFromAddress();
+    if (account.session) return refreshProfiles();
+    paintAccount();
+  }).catch(() => {
+    account.listError = "Saved sign-in could not be read. Quizzes on this iPad still work.";
+    paintAccount();
+  });
+}
+
+function stripAuthFromAddress() {
+  const href = window.location.href;
+  if (!href.includes("access_token") && !href.includes("code=") && !href.includes("error=")) return;
+  window.history.replaceState(window.history.state, "", stripAuthParams(href));
+}
+
+async function refreshProfiles() {
+  if (!account.client || !account.session) return;
+  try {
+    const { data, error } = await fetchProfiles(account.client);
+    if (error) {
+      account.listError = "Names could not be loaded. Practice on this iPad still saves here.";
+      paintAccount();
+      return;
+    }
+    account.profiles = Array.isArray(data) ? data : [];
+    account.listError = "";
+  } catch {
+    account.listError = "Names could not be loaded. Practice on this iPad still saves here.";
+  }
+  paintAccount();
+}
+
+async function requestMagicLink() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  account.message = "";
+  paintAccount();
+  try {
+    const { error } = await sendMagicLink(account.client, {
+      email: account.email,
+      redirectTo: magicLinkRedirect(window.location.href),
+    });
+    account.linkSent = !error;
+    account.message = error
+      ? safeAuthMessage(error, "The email could not be sent. Try again in a minute.")
+      : "Check that inbox and open the link.";
+  } catch {
+    account.message = "The email could not be sent. Quizzes on this iPad still work.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+async function submitPastedLink() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  account.message = "";
+  paintAccount();
+  try {
+    const { error } = await verifyPastedLink(account.client, account.link);
+    account.message = error ? safeAuthMessage(error, "That link did not work. Open it in this browser, or request a new one.") : "";
+    if (!error) account.link = "";
+  } catch {
+    account.message = "That link could not be checked. Try again when this iPad is online.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+async function submitEmailCode() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  account.message = "";
+  paintAccount();
+  try {
+    const { error } = await verifyEmailCode(account.client, { email: account.email, token: account.code });
+    account.message = error ? safeAuthMessage(error, "That code did not work. Open the link instead, or request a new one.") : "";
+    if (!error) account.code = "";
+  } catch {
+    account.message = "That code could not be checked. Try again when this iPad is online.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+function chooseProfile(profile) {
+  const saved = writeActiveProfile(localStorage, profile);
+  account.message = saved.ok ? "" : firstNameError(saved.reason);
+  account.confirmRemoveId = "";
+  paintAccount();
+}
+
+async function addProfile() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  account.message = "";
+  paintAccount();
+  try {
+    const { data, error } = await createProfile(account.client, account.name);
+    if (error || !data) {
+      account.message = safeAuthMessage(error, "That name could not be saved.");
+    } else {
+      writeActiveProfile(localStorage, data);
+      account.name = "";
+      account.message = "";
+      await refreshProfiles();
+    }
+  } catch {
+    account.message = "That name could not be saved. Try again when this iPad is online.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+async function removeProfile(id) {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  try {
+    const { error } = await deleteProfile(account.client, id);
+    if (error) account.message = safeAuthMessage(error, "That name could not be removed.");
+    else if (readActiveProfile(localStorage)?.id === id) clearActiveProfile(localStorage);
+    account.confirmRemoveId = "";
+    await refreshProfiles();
+  } catch {
+    account.message = "That name could not be removed. Try again when this iPad is online.";
+  }
+  account.busy = false;
+  paintAccount();
+}
+
+async function signOutHere() {
+  if (!account.client || account.busy) return;
+  account.busy = true;
+  try {
+    const { error } = await signOutLocal(account.client);
+    if (error) {
+      account.message = safeAuthMessage(error, "Sign-out did not finish. Try again when this iPad is online.");
+    } else {
+      clearActiveProfile(localStorage);
+      account.session = null;
+      account.profiles = [];
+      account.linkSent = false;
+      account.confirmRemoveId = "";
+      account.message = "";
+    }
+  } catch {
+    account.message = "Sign-out did not finish. Try again when this iPad is online.";
+  }
+  account.busy = false;
+  paintAccount();
 }
 
 function trendChart(report) {
@@ -1086,4 +1415,5 @@ function baskets() {
   ]);
 }
 
+initAccount();
 render();
