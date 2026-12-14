@@ -50,7 +50,7 @@ export const RANKS = [
 ];
 
 export function blankGym() {
-  return { tracks: {}, words: {}, stars: 0, sessions: 0, dailyDone: "", sprintBest: 0, sprintPlays: 0, days: {}, review: [], read: {}, spell: {}, boss: { week: "", won: false, wins: 0 }, knight: { ...KNIGHT_DEFAULT }, reward: null, sprintGhost: [], dinos: { done: [] }, colors: { done: [] } };
+  return { tracks: {}, words: {}, stars: 0, sessions: 0, dailyDone: "", sprintBest: 0, sprintPlays: 0, days: {}, review: [], read: {}, spell: {}, lesson: {}, boss: { week: "", won: false, wins: 0 }, knight: { ...KNIGHT_DEFAULT }, reward: null, sprintGhost: [], dinos: { done: [] }, colors: { done: [] } };
 }
 
 function wholeNumber(value, fallback = 0) {
@@ -104,7 +104,7 @@ export function sanitizeGym(raw) {
       gym.review.push({ track: item.track, level: Math.min(MAX_LEVEL, Math.max(1, wholeNumber(item.level, START_LEVEL) || START_LEVEL)), due: item.due });
     }
   }
-  for (const key of ["read", "spell"]) {
+  for (const key of ["read", "spell", "lesson"]) {
     if (!raw[key] || typeof raw[key] !== "object") continue;
     for (const [id, row] of Object.entries(raw[key])) {
       if (!row || typeof row !== "object") continue;
@@ -474,6 +474,10 @@ export function recordRead(gym, passageId, outcome, today) {
 
 export function recordSpell(gym, word, outcome, today) {
   return tally(gym, "spell", word, outcome, today);
+}
+
+export function recordLesson(gym, id, outcome, today) {
+  return tally(gym, "lesson", String(id), outcome, today);
 }
 
 // The next passage is the first one never read, in list order. After that,

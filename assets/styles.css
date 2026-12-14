@@ -1305,6 +1305,12 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
   line-height: 1.3;
 }
 .bible-typebox { display: flex; flex-direction: column; gap: 8px; }
+.pronoun-mark {
+  background: #ffe08a;
+  border-radius: 0.35em;
+  padding: 0 0.2em;
+  box-shadow: inset 0 -0.12em 0 #f0c14a;
+}
 .bible-type {
   width: 100%;
   min-height: 72px;
@@ -1319,6 +1325,16 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
   font-size: 1.45rem;
   font-weight: 700;
   color: #1b2a52;
+}
+.bible-type.is-long { min-height: 148px; resize: vertical; }
+.study-pad { display: flex; flex-direction: column; gap: 8px; }
+.study-pad .flash-draft {
+  min-height: 2.4rem;
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 900;
+  text-align: center;
+  letter-spacing: 0.04em;
 }
 .bible-order { display: flex; flex-direction: column; gap: 12px; }
 .bible-slots, .bible-bank { display: flex; flex-direction: column; gap: 8px; }

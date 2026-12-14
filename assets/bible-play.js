@@ -1,7 +1,7 @@
 // Bible study cards. Same index-card flip as Flash Cards, with Bible answers.
 
 import { playCue } from "./fun.js?v=study13";
-import { cardPlace } from "./bible.js?v=study21";
+import { cardPlace } from "./bible.js?v=study22";
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
@@ -192,34 +192,57 @@ function orderBoard(run, onChange, onSubmit, prefix) {
   ]);
 }
 
-function typeBox(run, onSubmit, prefix) {
+function typeField(run, card, onSubmit, prefix) {
   const inputId = `${prefix}-answer`;
+  const long = card?.long === true;
+  const shared = {
+    id: inputId,
+    class: long ? "bible-type is-long" : "bible-type",
+    value: run.draft || "",
+    autocapitalize: "off",
+    autocomplete: "off",
+    autocorrect: "off",
+    spellcheck: "false",
+    enterkeyhint: "done",
+    inputmode: "text",
+    "aria-label": "Type your answer",
+    "data-study-input": "true",
+    "data-bible-input": prefix === "bible" ? "true" : null,
+    [`data-${prefix}-input`]: "true",
+    onInput: (event) => { run.draft = event.target.value; },
+    onKeydown: (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        onSubmit();
+      }
+    },
+  };
+  const field = long
+    ? el("textarea", { ...shared, value: null, rows: "5" }, [run.draft || ""])
+    : el("input", { ...shared, type: "text" });
   return el("div", { class: "bible-typebox" }, [
     el("label", { class: "bible-order-label", for: inputId }, "Type your answer"),
-    el("input", {
-      id: inputId,
-      class: "bible-type",
-      type: "text",
-      value: run.draft || "",
-      autocapitalize: "off",
-      autocomplete: "off",
-      autocorrect: "off",
-      spellcheck: "false",
-      enterkeyhint: "done",
-      inputmode: "text",
-      "aria-label": "Type your answer",
-      "data-study-input": "true",
-      "data-bible-input": prefix === "bible" ? "true" : null,
-      [`data-${prefix}-input`]: "true",
-      onInput: (event) => { run.draft = event.target.value; },
-      onKeydown: (event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          onSubmit();
-        }
-      },
-    }),
+    field,
     el("button", { type: "button", class: "primary", [`data-${prefix}-submit`]: "type", onClick: onSubmit }, "Check"),
+  ]);
+}
+
+function studyPad(run, onKey, onSubmit) {
+  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "spacer", "0", "delete"];
+  return el("div", { class: "study-pad", "data-study-pad": "true" }, [
+    el("p", { class: "flash-draft", "data-study-draft": "true", "aria-live": "polite" }, run.draft || " "),
+    el("div", { class: "keypad" }, keys.map((key) => (
+      key === "spacer"
+        ? el("span", { "aria-hidden": "true" })
+        : el("button", {
+          type: "button",
+          class: key === "delete" ? "key ghost" : "key",
+          "data-study-key": key,
+          "aria-label": key === "delete" ? "Delete" : null,
+          onClick: () => onKey(key),
+        }, key === "delete" ? "Delete" : key)
+    ))),
+    el("button", { type: "button", class: "primary", "data-study-submit": "type", onClick: onSubmit }, "Check"),
   ]);
 }
 
@@ -270,7 +293,8 @@ export function renderBibleCard(hooks) {
   if (playFlip) run.flipSeen = true;
   const asking = !flipped;
   const showChoices = asking && (run.mode === "bool" || run.mode === "pick");
-  const showType = asking && run.mode === "type";
+  const showType = asking && run.mode === "type" && hooks.pad !== "number";
+  const showPad = asking && run.mode === "type" && hooks.pad === "number";
   const showOrder = asking && run.mode === "order";
   let cardClass = "flash-card";
   if (run.fresh && asking) cardClass += " is-fresh";
@@ -308,7 +332,8 @@ export function renderBibleCard(hooks) {
     ]),
     showChoices ? brickChoices(run.choices, run.picked, false, run.mode === "bool" ? hooks.onBool : hooks.onChoice, copy.prefix) : "",
     flipped && run.picked && (run.mode === "bool" || run.mode === "pick") ? brickChoices(run.choices, run.picked, true, () => {}, copy.prefix) : "",
-    showType ? typeBox(run, hooks.onSubmit, copy.prefix) : "",
+    showType ? typeField(run, card, hooks.onSubmit, copy.prefix) : "",
+    showPad ? studyPad(run, hooks.onKey, hooks.onSubmit) : "",
     showOrder ? orderBoard(run, hooks.onOrderChange, hooks.onOrderSubmit, copy.prefix) : "",
     flipped ? el("div", { class: "stack" }, [
       el("button", { type: "button", class: "primary", [`data-${copy.prefix}-next`]: "true", onClick: hooks.onNext }, run.done ? copy.doneLabel : "Next card"),

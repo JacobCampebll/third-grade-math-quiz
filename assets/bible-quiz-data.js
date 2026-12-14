@@ -452,7 +452,17 @@ export const BIBLE_CARDS = [
 
 export const BIBLE_DECK = {
   id: "moses-and-god",
-  title: "Study for Tomorrow's Bible Test: Moses & God",
+  title: "Moses & God",
+  subject: "Bible",
+  kickerLabel: "Bible",
+  testDate: "2026-12-04",
   when: "Friday, December 4, 2026",
+  storageKey: "g3-bible-v1",
+  input: "text",
+  tone: "purple",
+  art: "bush",
+  mark: "BIBLE",
+  prefix: "bible",
+  cardNoun: "Bible Card",
   cards: BIBLE_CARDS,
 };

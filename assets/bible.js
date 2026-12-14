@@ -15,18 +15,27 @@ export function normalizeBibleAnswer(value) {
     .toLowerCase();
 }
 
+// Number cards ignore commas. The full-verse card ignores comma, semicolon,
+// period, and similar marks so only the words have to match.
+export function normalizeStudyAnswer(value, card) {
+  let text = normalizeBibleAnswer(value);
+  if (card?.numeric) text = text.replace(/,/g, "");
+  if (card?.loosePunct) text = text.replace(/[.,;:!?]+/g, " ").replace(/\s+/g, " ").trim();
+  return text;
+}
+
 function acceptedSet(card) {
   const found = new Set();
   const listed = [card?.a, ...(Array.isArray(card?.accept) ? card.accept : [])];
   for (const item of listed) {
-    const normal = normalizeBibleAnswer(item);
+    const normal = normalizeStudyAnswer(item, card);
     if (normal) found.add(normal);
   }
   return found;
 }
 
 export function gradeBibleCard(card, raw) {
-  const answer = normalizeBibleAnswer(raw);
+  const answer = normalizeStudyAnswer(raw, card);
   if (!answer) return { ok: false, kind: "empty" };
   if (acceptedSet(card).has(answer)) return { ok: true, kind: "exact" };
   return { ok: false, kind: "miss" };

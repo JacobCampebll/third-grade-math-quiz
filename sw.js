@@ -1,4 +1,4 @@
-const CACHE_NAME = "g3-study-v21";
+const CACHE_NAME = "g3-study-v22";
 
 // A document is this worker's own directory (with or without a trailing
 // slash) or any HTML file. The directory is "/" at the site root and the
@@ -16,8 +16,8 @@ const SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./assets/styles.css?v=study21",
-  "./assets/quiz.js?v=study21",
+  "./assets/styles.css?v=study22",
+  "./assets/quiz.js?v=study22",
   "./assets/fun.js?v=study13",
   "./assets/lessons.js?v=study13",
   "./assets/account.js?v=study7",
@@ -35,7 +35,7 @@ const SHELL = [
   "./assets/grade.js",
   "./assets/written-check.js",
   "./assets/gym-math.js?v=study13",
-  "./assets/gym.js?v=study17",
+  "./assets/gym.js?v=study22",
   "./assets/gym.js",
   "./assets/dino-color.js?v=study16",
   "./assets/dino-play.js?v=study17",
@@ -47,10 +47,15 @@ const SHELL = [
   "./assets/flashcards-data.js",
   "./assets/flash-play.js?v=study19",
   "./assets/bible-quiz-data.js",
-  "./assets/bible.js?v=study21",
-  "./assets/bible-play.js?v=study21",
+  "./assets/bible.js?v=study22",
+  "./assets/bible-play.js?v=study22",
   "./assets/science-plants-data.js",
   "./assets/science.js?v=study21",
+  "./assets/verse-psalm-data.js",
+  "./assets/science-cold-data.js",
+  "./assets/math-multidigit-data.js",
+  "./assets/lesson-week.js",
+  "./assets/study-home.js?v=study22",
   "./assets/words.js?v=study13",
   "./assets/kingdom.js?v=study13",
   "./assets/badges.js?v=study17",

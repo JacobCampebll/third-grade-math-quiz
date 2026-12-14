@@ -462,7 +462,17 @@ export const SCIENCE_CARDS = [
 
 export const SCIENCE_DECK = {
   id: "plants",
-  title: "Study for the Science Test: Plants",
-  when: "Friday, December 4, 2026 (tomorrow)",
+  title: "Plants",
+  subject: "Science",
+  kickerLabel: "Science",
+  testDate: "2026-12-04",
+  when: "Friday, December 4, 2026",
+  storageKey: "g3-science-plants-v1",
+  input: "text",
+  tone: "green",
+  art: "plant",
+  mark: "SCIENCE",
+  prefix: "science",
+  cardNoun: "Science Card",
   cards: SCIENCE_CARDS,
 };

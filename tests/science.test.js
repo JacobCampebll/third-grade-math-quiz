@@ -39,8 +39,10 @@ function memory(data = {}) {
 }
 
 test("every plants card has a question, an official answer, and a type", () => {
-  assert.equal(SCIENCE_DECK.title, "Study for the Science Test: Plants");
-  assert.equal(SCIENCE_DECK.when, "Friday, December 4, 2026 (tomorrow)");
+  assert.equal(SCIENCE_DECK.title, "Plants");
+  assert.equal(SCIENCE_DECK.when, "Friday, December 4, 2026");
+  assert.equal(SCIENCE_DECK.storageKey, SCIENCE_KEY);
+  assert.doesNotMatch(SCIENCE_DECK.when, /tomorrow/i);
   assert.equal(SCIENCE_CARDS.length, 30);
   assert.equal(new Set(SCIENCE_CARDS.map((item) => item.id)).size, 30);
   for (const item of SCIENCE_CARDS) {
@@ -213,13 +215,12 @@ test("science progress stays in its own localStorage key", () => {
   assert.equal(again.star, false);
 });
 
-test("Science is its own home section and the shell is g3-study-v21", () => {
-  assert.match(quiz, /data-science": "menu"/);
-  assert.match(quiz, /el\("h2", \{\}, "Science"\)/);
-  assert.match(quiz, /SCIENCE_DECK/);
-  assert.match(quiz, /Friday, December 4, 2026 \(tomorrow\)/);
-  assert.match(quiz, /screen === "scienceplay"/);
-  assert.match(quiz, /data-bible": "menu"/);
+test("Science plants stay reachable from deck data and the shell is g3-study-v22", () => {
+  assert.doesNotMatch(quiz, /Tomorrow's test/);
+  assert.doesNotMatch(quiz, /Study deck/);
+  assert.doesNotMatch(quiz, /Friday, December 4, 2026 \(tomorrow\)/);
+  assert.match(quiz, /screen === "studyplay"/);
+  assert.match(quiz, /data-study/);
   assert.match(quiz, /data-flash": "menu"/);
   assert.equal(quiz.includes("photosynthesis"), false);
   assert.match(play, /deck\.title/);
@@ -232,10 +233,11 @@ test("Science is its own home section and the shell is g3-study-v21", () => {
   assert.match(play, /autocorrect/);
   assert.match(play, /data-bible-input/);
   assert.match(play, /data-science-input|data-\$\{prefix\}-input/);
+  assert.match(play, /data-study-pad/);
   assert.doesNotMatch(play, /flash-key/);
-  assert.match(worker, /g3-study-v21/);
+  assert.match(worker, /g3-study-v22/);
   assert.match(worker, /science-plants-data\.js/);
   assert.match(worker, /science\.js\?v=study21/);
-  assert.match(worker, /quiz\.js\?v=study21/);
-  assert.match(worker, /styles\.css\?v=study21/);
+  assert.match(worker, /quiz\.js\?v=study22/);
+  assert.match(worker, /styles\.css\?v=study22/);
 });
