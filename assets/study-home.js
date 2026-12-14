@@ -7,11 +7,12 @@ import { SCIENCE_DECK } from "./science-plants-data.js";
 import { VERSE_DECK } from "./verse-psalm-data.js";
 import { COLD_DECK } from "./science-cold-data.js";
 import { MATH_DECK } from "./math-multidigit-data.js";
+import { UNIT3_DECK } from "./math-unit3-data.js";
 import { LESSONS, activityById, buildChoice } from "./lesson-week.js";
 
 export { LESSONS, activityById, buildChoice };
 
-export const STUDY_DECKS = [BIBLE_DECK, SCIENCE_DECK, VERSE_DECK, COLD_DECK, MATH_DECK];
+export const STUDY_DECKS = [BIBLE_DECK, SCIENCE_DECK, VERSE_DECK, COLD_DECK, MATH_DECK, UNIT3_DECK];
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -46,7 +47,9 @@ export function deckKicker(deck, today) {
   return deck.kickerLabel || "";
 }
 
-export function deckArea(deck, today) {
+export function deckArea(deck, today, lessons = LESSONS) {
+  const duringWeek = lessons.some((lesson) => lessonPhase(lesson, today) === "this");
+  if (deck?.area === "week" && duringWeek) return "week";
   if (deck?.area === "extra" || !deck?.testDate) return "extra";
   if (deck.testDate < today) return "past";
   return "upcoming";
@@ -104,7 +107,7 @@ function deckTile(deck, today) {
 
 export function arrangeHome(today, lessons = LESSONS, decks = STUDY_DECKS) {
   const areas = [];
-  const upcoming = decks.filter((deck) => deckArea(deck, today) === "upcoming");
+  const upcoming = decks.filter((deck) => deckArea(deck, today, lessons) === "upcoming");
   if (upcoming.length) {
     areas.push({
       id: "upcoming",
@@ -116,14 +119,19 @@ export function arrangeHome(today, lessons = LESSONS, decks = STUDY_DECKS) {
   const lesson = featuredLesson(lessons, today);
   if (lesson) {
     const phase = lessonPhase(lesson, today);
+    const tiles = lesson.activities.map((activity) => activityTile(lesson, activity));
+    if (phase === "this") {
+      const weekDecks = decks.filter((deck) => deckArea(deck, today, lessons) === "week");
+      tiles.unshift(...weekDecks.map((deck) => deckTile(deck, today)));
+    }
     areas.push({
       id: "week",
       title: lessonHeading(phase),
       note: lesson.note,
-      tiles: lesson.activities.map((activity) => activityTile(lesson, activity)),
+      tiles,
     });
   }
-  const extraTiles = decks.filter((deck) => deckArea(deck, today) === "extra").map((deck) => deckTile(deck, today));
+  const extraTiles = decks.filter((deck) => deckArea(deck, today, lessons) === "extra").map((deck) => deckTile(deck, today));
   for (const item of lessons) {
     if (lessonPhase(item, today) !== "done") continue;
     for (const activity of item.activities) extraTiles.push(activityTile(item, activity));
@@ -136,7 +144,7 @@ export function arrangeHome(today, lessons = LESSONS, decks = STUDY_DECKS) {
       tiles: extraTiles,
     });
   }
-  const past = decks.filter((deck) => deckArea(deck, today) === "past");
+  const past = decks.filter((deck) => deckArea(deck, today, lessons) === "past");
   if (past.length) {
     areas.push({
       id: "past",

@@ -43,6 +43,7 @@ function headerFor(card, front, mark) {
   if (!front) return ["ANSWER", mark];
   if (card.type === "true-false") return ["TRUE OR FALSE", mark];
   if (card.type === "order") return ["PUT IN ORDER", mark];
+  if (card.mode === "pick") return ["PICK ONE", mark];
   if (card.type === "fill-in") return ["FILL IN THE BLANK", mark];
   return ["YOUR ANSWER", mark];
 }
@@ -57,21 +58,25 @@ function indexFace(card, side, run, number, total, copy) {
     el("div", { class: "flash-curl", "aria-hidden": "true" }),
   ];
   if (front) {
-    kids.push(el("div", { class: "flash-body bible-body" }, [
+    const body = [
       el("p", { class: card.q.length > 90 ? "flash-ink is-long" : "flash-ink" }, card.q),
-    ]));
+    ];
+    if (card.hint) body.push(el("p", { class: "study-hint", "data-study-hint": "true" }, card.hint));
+    kids.push(el("div", { class: "flash-body bible-body" }, body));
   } else if (run.phase === "answer") {
     const ok = run.result?.ok;
     const shown = String(card.a);
     const verdict = ok ? "Correct!" : (shown.length > 160 ? "Not quite" : `Not quite, it's ${shown}`);
-    kids.push(el("div", { class: "flash-body bible-body" }, [
+    const body = [
       el("p", { class: shown.length > 160 ? "bible-answer is-long" : "bible-answer" }, shown),
       el("p", {
         class: ok ? "flash-stamp bible-stamp is-ok" : "flash-stamp bible-stamp is-no",
         [`data-${copy.prefix}-verdict`]: ok ? "right" : "wrong",
         "data-bible-verdict": copy.prefix === "bible" ? (ok ? "right" : "wrong") : null,
       }, verdict),
-    ]));
+    ];
+    if (card.explain) body.push(el("p", { class: "study-explain", "data-study-explain": "true" }, card.explain));
+    kids.push(el("div", { class: "flash-body bible-body" }, body));
     if (run.done) kids.push(el("p", { class: "flash-note" }, ["Deck complete!", starBurst()]));
   }
   return el("div", { class: `flash-face ${front ? "front" : "back"}`, [`data-${copy.prefix}-side`]: front ? "question" : "answer" }, kids);

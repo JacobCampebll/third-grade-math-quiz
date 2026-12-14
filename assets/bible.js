@@ -53,6 +53,7 @@ export function gradeBibleOrder(card, built) {
 export function bibleMode(card, pick) {
   if (card?.type === "true-false") return "bool";
   if (card?.type === "order") return pick ? "pick" : "order";
+  if (card?.mode === "pick") return "pick";
   if (pick) return "pick";
   return "type";
 }

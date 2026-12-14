@@ -166,8 +166,10 @@ test("home sections on December 14 come from deck data", () => {
   assert.equal(home[0].title, "This Week");
   assert.match(home[0].note, /Christmas break starts December 18/);
   assert.match(home[0].note, /How can we prepare for weather/);
-  assert.deepEqual(home[0].tiles.map((tile) => tile.activityId), ["read", "vocab", "spell", "meanings", "grammar"]);
-  assert.equal(home[0].tiles[0].name, "Hot Enough to Fry an Egg");
+  assert.deepEqual(home[0].tiles.map((tile) => tile.deckId || tile.activityId), ["unit3-math-test", "read", "vocab", "spell", "meanings", "grammar"]);
+  assert.equal(home[0].tiles[0].name, "Unit 3 Math Test Practice");
+  assert.equal(home[0].tiles[0].kicker, "Math");
+  assert.equal(home[0].tiles[1].name, "Hot Enough to Fry an Egg");
   assert.equal(home[1].title, "Extra practice");
   assert.deepEqual(home[1].tiles.map((tile) => tile.deckId), ["psalm-139-16", "cold-blooded", "multidigit-add-sub"]);
   for (const tile of home[1].tiles) {
@@ -210,6 +212,7 @@ test("date kickers move with the calendar and do not invent a Monday spelling li
   const afterBreak = area("2026-12-18", "extra");
   assert.ok(afterBreak.tiles.some((tile) => tile.activityId === "read"));
   assert.ok(afterBreak.tiles.some((tile) => tile.deckId === "cold-blooded"));
+  assert.ok(afterBreak.tiles.some((tile) => tile.deckId === "unit3-math-test"));
   assert.equal(lessonSource.includes("Get the Facts"), false);
   assert.equal(lessonSource.includes("Spelling Test Monday"), false);
   assert.equal(WORDS.length, 96);
@@ -280,7 +283,7 @@ test("Lesson 5 rides the reading, word, and spelling players", () => {
   assert.equal(words >= 90 && words <= 160, true, String(words));
 
   assert.match(worker, /g3-study-v22/);
-  for (const file of ["verse-psalm-data.js", "science-cold-data.js", "math-multidigit-data.js", "lesson-week.js", "study-home.js?v=study22"]) {
+  for (const file of ["verse-psalm-data.js", "science-cold-data.js", "math-multidigit-data.js", "math-unit3-data.js", "lesson-week.js", "study-home.js?v=study22"]) {
     assert.match(worker, new RegExp(file.replace("?", "\\?")));
   }
 });

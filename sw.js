@@ -54,6 +54,7 @@ const SHELL = [
   "./assets/verse-psalm-data.js",
   "./assets/science-cold-data.js",
   "./assets/math-multidigit-data.js",
+  "./assets/math-unit3-data.js",
   "./assets/lesson-week.js",
   "./assets/study-home.js?v=study22",
   "./assets/words.js?v=study13",
