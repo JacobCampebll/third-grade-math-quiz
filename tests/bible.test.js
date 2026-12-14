@@ -23,7 +23,7 @@ function card(id) {
 }
 
 test("the Bible deck is 30 original cards with questions, answers, and types", () => {
-  assert.equal(BIBLE_DECK.title, "Study for Tomorrow's Bible Test: Moses & God");
+  assert.equal(BIBLE_DECK.title, "Moses & God");
   assert.equal(BIBLE_DECK.when, "Friday, December 4, 2026");
   assert.equal(BIBLE_CARDS.length, 30);
   assert.equal(new Set(BIBLE_CARDS.map((item) => item.id)).size, 30);
@@ -125,23 +125,29 @@ test("order parts must match the stored order, and a missed card comes back late
   assert.deepEqual(again, [2, 3, 4, 1, 5]);
 });
 
-test("Bible is its own home section and the shell is g3-study-v21", () => {
-  assert.match(quiz, /data-bible": "menu"/);
-  assert.match(quiz, /Friday, December 4, 2026/);
+test("Bible stays reachable from deck data and the shell is g3-study-v22", () => {
+  assert.equal(BIBLE_DECK.testDate, "2026-12-04");
+  assert.equal(BIBLE_DECK.storageKey, "g3-bible-v1");
+  assert.doesNotMatch(BIBLE_DECK.title, /tomorrow/i);
+  assert.doesNotMatch(BIBLE_DECK.when, /tomorrow/i);
+  assert.doesNotMatch(quiz, /Tomorrow's test/);
+  assert.doesNotMatch(quiz, /Friday, December 4, 2026/);
+  assert.match(quiz, /data-study/);
   assert.match(play, /deck\.title/);
   assert.match(play, /deck\.when/);
-  assert.match(quiz, /screen === "bibleplay"/);
+  assert.match(quiz, /screen === "studyplay"/);
   assert.match(play, /Correct!/);
   assert.match(play, /Not quite, it's/);
   assert.match(play, /autocapitalize/);
   assert.match(play, /autocomplete/);
   assert.match(play, /autocorrect/);
   assert.match(play, /data-bible-input/);
+  assert.match(play, /data-study-input/);
   assert.doesNotMatch(play, /flash-key/);
-  assert.match(worker, /g3-study-v21/);
+  assert.match(worker, /g3-study-v22/);
   assert.match(worker, /bible-quiz-data\.js/);
-  assert.match(worker, /bible\.js\?v=study21/);
-  assert.match(worker, /bible-play\.js\?v=study21/);
-  assert.match(worker, /quiz\.js\?v=study21/);
-  assert.match(worker, /styles\.css\?v=study21/);
+  assert.match(worker, /bible\.js\?v=study22/);
+  assert.match(worker, /bible-play\.js\?v=study22/);
+  assert.match(worker, /quiz\.js\?v=study22/);
+  assert.match(worker, /styles\.css\?v=study22/);
 });

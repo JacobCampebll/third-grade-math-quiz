@@ -87,6 +87,7 @@ import {
   planBoss,
   readCounts,
   recordBoss,
+  recordLesson,
   recordRead,
   recordSpell,
   rewardProgress,
@@ -102,7 +103,7 @@ import {
   saveGym,
   trackState,
   wordCounts,
-} from "./gym.js?v=study17";
+} from "./gym.js?v=study22";
 import { WORDS, blanked, wordQuestion } from "./words.js?v=study13";
 import { READ_PASSAGES } from "./reading-gym.js?v=study13";
 import { KINGDOM_COLS, KINGDOM_ROWS, kingdomFor, newPieces } from "./kingdom.js?v=study13";
@@ -143,34 +144,20 @@ import {
 } from "./flashcards.js?v=study18";
 import { cueFor, renderFlashCard, renderFlashDecks } from "./flash-play.js?v=study19";
 import {
-  BIBLE_DECK,
   bibleCardById,
-  bibleMasteredCount,
+  dealBibleRun,
   gradeBibleCard,
   gradeBibleOrder,
-  loadBible,
-  rememberBible,
+  loadStudy,
+  rememberStudy,
   requeueBible,
-  saveBible,
-  saveBiblePick,
+  saveStudy,
+  saveStudyPick,
   startBibleRun,
-  dealBibleRun,
-} from "./bible.js?v=study21";
-import { cueBible, renderBibleCard, renderBibleMenu } from "./bible-play.js?v=study21";
-import {
-  SCIENCE_DECK,
-  dealScienceRun,
-  gradeScienceCard,
-  gradeScienceOrder,
-  loadScience,
-  rememberScience,
-  requeueScience,
-  saveScience,
-  saveSciencePick,
-  scienceCardById,
-  scienceMasteredCount,
-  startScienceRun,
-} from "./science.js?v=study21";
+  studyMasteredCount,
+} from "./bible.js?v=study22";
+import { cueBible, renderBibleCard, renderBibleMenu } from "./bible-play.js?v=study22";
+import { activityById, arrangeHome, buildChoice, deckArea, deckById as studyDeckById } from "./study-home.js?v=study22";
 import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study13";
 import { PASSAGE_SETS } from "./passages.js?v=study13";
 import {
@@ -248,8 +235,8 @@ let colorPackId = "";
 let colorId = "";
 let colorBadgeBefore = [];
 let flashRun = null;
-let bibleRun = null;
-let scienceRun = null;
+let studyRun = null;
+let studyDeckId = "";
 let fxTimer = 0;
 let fxStamp = 0;
 const account = {
@@ -377,32 +364,7 @@ function renderHome() {
     rewardBar(),
     kingdomPanel(gymData.stars),
     badgeStrip(),
-    el("h2", {}, "Bible"),
-    el("p", { class: "section-note" }, "Friday, December 4, 2026"),
-    el("div", { class: "cards" }, [
-      tile({
-        attrs: { "data-bible": "menu" },
-        tone: "purple",
-        art: brickBuild("bush"),
-        kicker: "Tomorrow's test",
-        name: "Bible",
-        note: bibleMenuNote(),
-        onClick: () => { screen = "bible"; render(); },
-      }),
-    ]),
-    el("h2", {}, "Science"),
-    el("p", { class: "section-note" }, "Friday, December 4, 2026 (tomorrow)"),
-    el("div", { class: "cards" }, [
-      tile({
-        attrs: { "data-science": "menu" },
-        tone: "green",
-        art: brickBuild("plant"),
-        kicker: "Study deck",
-        name: "Science",
-        note: scienceMenuNote(),
-        onClick: () => { screen = "science"; render(); },
-      }),
-    ]),
+    ...renderStudyAreas(),
     tile({
       attrs: { "data-daily": dailyDone ? "done" : "ready" },
       tone: dailyDone ? "green" : "yellow",
@@ -601,6 +563,7 @@ function renderGymHome() {
 }
 
 function gymTitle() {
+  if (gym.lessonTitle) return gym.lessonTitle;
   if (gym.mode === "daily") return "Daily Challenge";
   if (gym.mode === "words") return "Word Gym";
   if (gym.mode === "boss") return "Dragon Boss";
@@ -609,12 +572,36 @@ function gymTitle() {
   return TRACKS.find((track) => track.id === gym.trackId)?.name || "Math Gym";
 }
 
-function startGym(mode, trackId = "") {
+function startLesson(lessonId, activityId) {
+  const activity = activityById(lessonId, activityId);
+  if (!activity) return;
+  const replay = { lessonId, activityId };
+  if (activity.kind === "read") {
+    startGym("read", "", { passage: activity.passage, title: activity.name, replay });
+    return;
+  }
+  if (activity.kind === "spell") {
+    startGym("spell", "", {
+      title: activity.name,
+      replay,
+      plan: activity.words.map((entry) => ({ type: "spell", entry })),
+    });
+    return;
+  }
+  startGym("lesson", "", {
+    title: activity.name,
+    replay,
+    plan: activity.items.map((item) => ({ type: "ready", question: buildChoice(item) })),
+  });
+}
+
+function startGym(mode, trackId = "", options = null) {
   gymData = loadGym(localStorage);
   const trackIds = TRACKS.map((track) => track.id);
-  const passage = mode === "read" ? nextPassage(gymData, READ_PASSAGES) : null;
+  const passage = options?.passage || (mode === "read" ? nextPassage(gymData, READ_PASSAGES) : null);
   let plan;
-  if (mode === "daily") plan = planDaily(gymData, trackIds, Math.random, todayString());
+  if (options?.plan) plan = options.plan;
+  else if (mode === "daily") plan = planDaily(gymData, trackIds, Math.random, todayString());
   else if (mode === "words") plan = planWords(8);
   else if (mode === "boss") plan = planBoss(gymData, trackIds);
   else if (mode === "read") plan = passage.questions.map((_, at) => ({ type: "read", index: at }));
@@ -622,7 +609,7 @@ function startGym(mode, trackId = "") {
   else plan = planTrack(trackId, 8, gymData, todayString());
   const startLevels = {};
   for (const track of TRACKS) startLevels[track.id] = trackState(gymData, track.id).level;
-  gym = { mode, trackId, plan, pos: 0, question: null, picked: "", wrong: [], tries: 0, feedback: null, earned: 0, firstTry: 0, bonus: 0, startLevels, startStars: gymData.stars, startBadges: earnedIds(badgeContext()), startWins: gymData.boss.wins, passage, solved: 0, bossResult: null, usedWords: [], seen: [], mastered: [] };
+  gym = { mode, trackId, plan, pos: 0, question: null, picked: "", wrong: [], tries: 0, feedback: null, earned: 0, firstTry: 0, bonus: 0, startLevels, startStars: gymData.stars, startBadges: earnedIds(badgeContext()), startWins: gymData.boss.wins, passage, solved: 0, bossResult: null, usedWords: [], seen: [], mastered: [], lessonTitle: options?.title || "", replay: options?.replay || null };
   loadGymQuestion();
   screen = "gym";
   render();
@@ -646,15 +633,22 @@ function loadGymQuestion() {
     question = { kind: "choice", prompt: source.prompt, choices: order, answer: `c${source.answer}`, hint: source.hint, explanation: source.explain };
   } else if (slot.type === "spell") {
     const entry = slot.entry;
+    const lessonWord = entry.lesson === true;
     question = {
       kind: "spell",
       word: entry.word,
-      prompt: `Spell the word that means: ${entry.def}`,
+      bonus: entry.bonus === true,
+      spoken: lessonWord ? entry.sentence : "",
+      prompt: lessonWord
+        ? (entry.bonus ? "Bonus word. Listen, then type it." : "Listen, then type the word.")
+        : `Spell the word that means: ${entry.def}`,
       quote: blanked(entry),
       answer: entry.word.toLowerCase(),
       hint: `It starts with ${entry.word[0].toUpperCase()} and has ${entry.word.length} letters. Tap "Hear it" and say it slowly, one beat at a time.`,
       explanation: `It is spelled ${entry.word.split("").join(" - ")}. ${entry.sentence}`,
     };
+  } else if (slot.type === "ready") {
+    question = slot.question;
   } else {
     const level = slot.level || trackState(gymData, slot.track).level;
     for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -681,11 +675,19 @@ function gymAnswerText(question) {
 }
 
 function speakWord(word) {
-  if (!("speechSynthesis" in window)) return;
+  if (!("speechSynthesis" in window) || !word) return;
   window.speechSynthesis.cancel();
   const voice = new SpeechSynthesisUtterance(word);
   voice.rate = 0.8;
   window.speechSynthesis.speak(voice);
+}
+
+function speakSpelling(question) {
+  speakWord(question.word);
+  if (!question.spoken || !("speechSynthesis" in window)) return;
+  const line = new SpeechSynthesisUtterance(question.spoken);
+  line.rate = 0.9;
+  window.speechSynthesis.speak(line);
 }
 
 function gymCheck() {
@@ -719,6 +721,7 @@ function gymResolve(solved) {
   if (slot.type === "word") result = recordWord(gymData, gym.question.word, outcome, todayString());
   else if (slot.type === "read") result = recordRead(gymData, gym.passage.id, outcome, todayString());
   else if (slot.type === "spell") result = recordSpell(gymData, gym.question.word, outcome, todayString());
+  else if (slot.type === "ready") result = recordLesson(gymData, gym.question.word || gym.question.prompt, outcome, todayString());
   else result = recordAnswer(gymData, slot.track, outcome, todayString(), { level: slot.level, review: slot.review });
   if (solved) gym.solved += 1;
   gymData = result.gym;
@@ -767,7 +770,7 @@ function gymControls(question, locked) {
   if (question.kind === "spell") {
     const canSpeak = "speechSynthesis" in window;
     return el("div", { class: "spell" }, [
-      canSpeak ? el("button", { type: "button", class: "secondary spell-hear", "data-hear": "true", onClick: () => speakWord(question.word) }, "🔊 Hear it") : "",
+      canSpeak ? el("button", { type: "button", class: "secondary spell-hear", "data-hear": "true", onClick: () => speakSpelling(question) }, "🔊 Hear it") : "",
       el("input", {
         class: "account-field spell-input",
         type: "text",
@@ -860,8 +863,11 @@ function renderGym() {
     tag = `${gym.passage.kind} · Level ${gym.passage.level}`;
     tone = "blue";
   } else if (slot.type === "spell") {
-    tag = "Spelling";
-    tone = "green";
+    tag = question.bonus ? "Bonus" : "Spelling";
+    tone = question.bonus ? "yellow" : "green";
+  } else if (slot.type === "ready") {
+    tag = question.tag || "Practice";
+    tone = question.tone || "purple";
   }
   const last = gym.pos >= gym.plan.length - 1;
   const fx = gym.fx && motionOk() ? ` answer-${gym.fx}` : "";
@@ -881,7 +887,7 @@ function renderGym() {
     ]) : "",
     el("p", { class: `gym-tag tone-${tone}` }, tag),
     slot.review && !gym.tries ? el("p", { class: "hint" }, "You missed one like this before. Show it who is boss!") : "",
-    el("p", { class: "prompt" }, question.prompt),
+    el("p", { class: "prompt" }, promptParts(question)),
     question.quote ? el("blockquote", { class: "quote" }, question.quote) : "",
     figureFor(question),
     done ? "" : gymFeedback(question),
@@ -920,7 +926,7 @@ function renderGymDone() {
     kingdomPanel(gymData.stars, gym.startStars, gym.startWins),
     rankCard(),
     el("div", { class: "stack" }, [
-      el("button", { class: "primary", type: "button", "data-gym-again": "true", onClick: () => startGym(gym.mode, gym.trackId) }, gym.mode === "read" ? "Read another" : "Play again"),
+      el("button", { class: "primary", type: "button", "data-gym-again": "true", onClick: () => (gym.replay ? startLesson(gym.replay.lessonId, gym.replay.activityId) : startGym(gym.mode, gym.trackId)) }, gym.mode === "read" && !gym.replay ? "Read another" : "Play again"),
       gym.mode === "track" ? el("button", { class: "secondary", type: "button", onClick: () => { screen = "gymhome"; render(); } }, "Pick another skill") : "",
       el("button", { class: "secondary", type: "button", onClick: goHome }, "All subjects"),
     ]),
@@ -1785,214 +1791,181 @@ function renderFlashPlayScreen() {
   });
 }
 
-function bibleMenuNote() {
-  const mastered = bibleMasteredCount(loadBible(localStorage));
-  if (!mastered) return "30 cards";
-  return `${mastered} of 30 mastered`;
+function promptParts(question) {
+  const text = question?.prompt || "";
+  const mark = question?.mark || "";
+  if (!mark || !text.includes(mark)) return [text];
+  const at = text.indexOf(mark);
+  return [
+    text.slice(0, at),
+    el("strong", { class: "pronoun-mark", "data-pronoun-mark": "true" }, mark),
+    text.slice(at + mark.length),
+  ];
 }
 
-function renderBibleScreen() {
-  const saved = loadBible(localStorage);
-  return renderBibleMenu({
-    deck: BIBLE_DECK,
-    saved,
-    pick: saved.pick,
-    onOpen: () => {
-      bibleRun = startBibleRun(BIBLE_DECK, loadBible(localStorage).pick);
-      screen = "bibleplay";
-      render();
-    },
-    onTogglePick: () => {
-      saveBible(localStorage, saveBiblePick(loadBible(localStorage), !loadBible(localStorage).pick));
-      render();
-    },
-    onHome: goHome,
-  });
+function studyProgressNote(deck) {
+  const saved = loadStudy(localStorage, deck.storageKey, deck);
+  const mastered = studyMasteredCount(saved, deck.id);
+  if (!mastered) return `${deck.cards.length} cards`;
+  return `${mastered} of ${deck.cards.length} mastered`;
 }
 
-function finishBibleAnswer(raw) {
-  if (!bibleRun || bibleRun.phase === "answer") return;
-  const deck = BIBLE_DECK;
-  const card = bibleCardById(deck, bibleRun.current);
-  if (!card) return;
-  const result = bibleRun.mode === "order" ? gradeBibleOrder(card, bibleRun.built) : gradeBibleCard(card, raw);
-  if (result.kind === "empty") return;
-  const wasNew = !(loadBible(localStorage).decks[deck.id]?.mastered || []).includes(card.id);
-  if (result.ok) {
-    if (!bibleRun.missed.includes(card.id)) bibleRun.firstTry += 1;
-    if (!bibleRun.cleared.includes(card.id)) bibleRun.cleared.push(card.id);
-    bibleRun.queue = bibleRun.queue.filter((id) => id !== card.id);
-    const remembered = rememberBible(loadBible(localStorage), deck.id, card.id, bibleRun.queue.length ? 0 : bibleRun.firstTry);
-    saveBible(localStorage, remembered.progress);
-    if (wasNew && remembered.star) awardFlashStar();
-    bibleRun.done = bibleRun.queue.length === 0;
-    if (bibleRun.done) {
-      const saved = rememberBible(loadBible(localStorage), deck.id, card.id, bibleRun.firstTry);
-      saveBible(localStorage, saved.progress);
-    }
-  } else {
-    if (!bibleRun.missed.includes(card.id)) bibleRun.missed.push(card.id);
-    bibleRun.queue = requeueBible(bibleRun.queue, card.id);
+function renderStudyAreas() {
+  const today = todayString();
+  const nodes = [];
+  for (const area of arrangeHome(today)) {
+    nodes.push(el("h2", { "data-study-area": area.id }, area.title));
+    if (area.note) nodes.push(el("p", { class: "section-note" }, area.note));
+    nodes.push(el("div", { class: "cards two" }, area.tiles.map((item) => {
+      const deck = item.deckId ? studyDeckById(item.deckId) : null;
+      let note = item.note;
+      if (deck) {
+        const progress = studyProgressNote(deck);
+        note = deckArea(deck, today) === "past" ? `${progress} · ${deck.when}` : progress;
+      }
+      return tile({
+        attrs: item.deckId
+          ? { "data-study": item.deckId, "data-study-area": area.id }
+          : { "data-lesson": item.lessonId, "data-activity": item.activityId, "data-study-area": area.id },
+        tone: item.tone,
+        art: item.symbol ? symbolBrick(item.symbol, item.tone) : brickBuild(item.art || "star"),
+        kicker: item.kicker,
+        name: item.name,
+        note,
+        onClick: () => {
+          if (item.deckId) openStudy(item.deckId);
+          else startLesson(item.lessonId, item.activityId);
+        },
+      });
+    })));
   }
-  bibleRun.picked = bibleRun.mode === "order" ? bibleRun.built.join(" ") : raw;
-  bibleRun.flipSeen = false;
-  bibleRun.fresh = false;
-  bibleRun.result = result;
-  bibleRun.phase = "answer";
-  cueBible(result, bibleRun.done);
+  return nodes;
+}
+
+function openStudy(id) {
+  studyDeckId = id;
+  studyRun = null;
+  screen = "study";
   render();
 }
 
-function renderBiblePlayScreen() {
-  if (!bibleRun) return renderBibleScreen();
-  const deck = BIBLE_DECK;
-  const card = bibleCardById(deck, bibleRun.current);
-  const saved = loadBible(localStorage);
-  return renderBibleCard({
+function studyHooks(deck, extra = {}) {
+  return {
+    subject: deck.subject,
+    mark: deck.mark,
+    cardNoun: deck.cardNoun,
+    doneLabel: deck.subject,
+    prefix: deck.prefix || "study",
+    screen: "study",
+    playScreen: "studyplay",
+    tone: deck.tone,
+    datePlaceholder: true,
+    pad: deck.input === "number" ? "number" : "text",
     deck,
-    card,
-    run: bibleRun,
-    pick: saved.pick,
-    onTogglePick: () => {
-      const next = saveBiblePick(loadBible(localStorage), !saved.pick);
-      saveBible(localStorage, next);
-      if (bibleRun?.phase === "ask" && card) dealBibleRun(bibleRun, card, next.pick);
-      render();
-    },
-    onSubmit: () => finishBibleAnswer(bibleRun.draft),
-    onChoice: (choice) => finishBibleAnswer(choice),
-    onBool: (value) => finishBibleAnswer(value),
-    onOrderChange: () => render(),
-    onOrderSubmit: () => finishBibleAnswer(""),
-    onNext: () => {
-      if (!bibleRun || bibleRun.done) {
-        bibleRun = null;
-        screen = "bible";
-        render();
-        return;
-      }
-      bibleRun.current = bibleRun.queue[0];
-      bibleRun.phase = "ask";
-      bibleRun.result = null;
-      bibleRun.flipSeen = false;
-      bibleRun.fresh = true;
-      dealBibleRun(bibleRun, bibleCardById(deck, bibleRun.current), loadBible(localStorage).pick);
-      render();
-    },
-    onBack: () => { bibleRun = null; screen = "bible"; render(); },
-    onHome: goHome,
-  });
+    ...extra,
+  };
 }
 
-const SCIENCE_PLAY = {
-  subject: "Science",
-  mark: "SCIENCE",
-  cardNoun: "Science Card",
-  doneLabel: "Science",
-  prefix: "science",
-  screen: "science",
-  playScreen: "scienceplay",
-  tone: "green",
-  datePlaceholder: true,
-};
-
-function scienceMenuNote() {
-  const mastered = scienceMasteredCount(loadScience(localStorage));
-  if (!mastered) return "30 cards";
-  return `${mastered} of 30 mastered`;
-}
-
-function renderScienceScreen() {
-  const saved = loadScience(localStorage);
+function renderStudyScreen() {
+  const deck = studyDeckById(studyDeckId);
+  if (!deck) return renderHome();
+  const saved = loadStudy(localStorage, deck.storageKey, deck);
   return renderBibleMenu({
-    ...SCIENCE_PLAY,
-    deck: SCIENCE_DECK,
+    ...studyHooks(deck),
     saved,
     pick: saved.pick,
     onOpen: () => {
-      scienceRun = startScienceRun(SCIENCE_DECK, loadScience(localStorage).pick);
-      screen = "scienceplay";
+      studyRun = startBibleRun(deck, loadStudy(localStorage, deck.storageKey, deck).pick);
+      screen = "studyplay";
       render();
     },
     onTogglePick: () => {
-      saveScience(localStorage, saveSciencePick(loadScience(localStorage), !loadScience(localStorage).pick));
+      const current = loadStudy(localStorage, deck.storageKey, deck);
+      saveStudy(localStorage, deck.storageKey, deck, saveStudyPick(current, !current.pick));
       render();
     },
     onHome: goHome,
   });
 }
 
-function finishScienceAnswer(raw) {
-  if (!scienceRun || scienceRun.phase === "answer") return;
-  const deck = SCIENCE_DECK;
-  const card = scienceCardById(deck, scienceRun.current);
-  if (!card) return;
-  const result = scienceRun.mode === "order" ? gradeScienceOrder(card, scienceRun.built) : gradeScienceCard(card, raw);
+function finishStudyAnswer(raw) {
+  if (!studyRun || studyRun.phase === "answer") return;
+  const deck = studyDeckById(studyDeckId);
+  const card = bibleCardById(deck, studyRun.current);
+  if (!deck || !card) return;
+  const result = studyRun.mode === "order" ? gradeBibleOrder(card, studyRun.built) : gradeBibleCard(card, raw);
   if (result.kind === "empty") return;
-  const wasNew = !(loadScience(localStorage).decks[deck.id]?.mastered || []).includes(card.id);
+  const savedNow = loadStudy(localStorage, deck.storageKey, deck);
+  const wasNew = !(savedNow.decks[deck.id]?.mastered || []).includes(card.id);
   if (result.ok) {
-    if (!scienceRun.missed.includes(card.id)) scienceRun.firstTry += 1;
-    if (!scienceRun.cleared.includes(card.id)) scienceRun.cleared.push(card.id);
-    scienceRun.queue = scienceRun.queue.filter((id) => id !== card.id);
-    const remembered = rememberScience(loadScience(localStorage), card.id, scienceRun.queue.length ? 0 : scienceRun.firstTry);
-    saveScience(localStorage, remembered.progress);
+    if (!studyRun.missed.includes(card.id)) studyRun.firstTry += 1;
+    if (!studyRun.cleared.includes(card.id)) studyRun.cleared.push(card.id);
+    studyRun.queue = studyRun.queue.filter((id) => id !== card.id);
+    const remembered = rememberStudy(savedNow, deck, card.id, studyRun.queue.length ? 0 : studyRun.firstTry);
+    saveStudy(localStorage, deck.storageKey, deck, remembered.progress);
     if (wasNew && remembered.star) awardFlashStar();
-    scienceRun.done = scienceRun.queue.length === 0;
-    if (scienceRun.done) {
-      const saved = rememberScience(loadScience(localStorage), card.id, scienceRun.firstTry);
-      saveScience(localStorage, saved.progress);
+    studyRun.done = studyRun.queue.length === 0;
+    if (studyRun.done) {
+      const saved = rememberStudy(loadStudy(localStorage, deck.storageKey, deck), deck, card.id, studyRun.firstTry);
+      saveStudy(localStorage, deck.storageKey, deck, saved.progress);
     }
   } else {
-    if (!scienceRun.missed.includes(card.id)) scienceRun.missed.push(card.id);
-    scienceRun.queue = requeueScience(scienceRun.queue, card.id);
+    if (!studyRun.missed.includes(card.id)) studyRun.missed.push(card.id);
+    studyRun.queue = requeueBible(studyRun.queue, card.id);
   }
-  scienceRun.picked = scienceRun.mode === "order" ? scienceRun.built.join(" ") : raw;
-  scienceRun.flipSeen = false;
-  scienceRun.fresh = false;
-  scienceRun.result = result;
-  scienceRun.phase = "answer";
-  cueBible(result, scienceRun.done);
+  studyRun.picked = studyRun.mode === "order" ? studyRun.built.join(" ") : raw;
+  studyRun.flipSeen = false;
+  studyRun.fresh = false;
+  studyRun.result = result;
+  studyRun.phase = "answer";
+  cueBible(result, studyRun.done);
   render();
 }
 
-function renderSciencePlayScreen() {
-  if (!scienceRun) return renderScienceScreen();
-  const deck = SCIENCE_DECK;
-  const card = scienceCardById(deck, scienceRun.current);
-  const saved = loadScience(localStorage);
+function renderStudyPlayScreen() {
+  const deck = studyDeckById(studyDeckId);
+  if (!deck) return renderHome();
+  if (!studyRun) return renderStudyScreen();
+  const card = bibleCardById(deck, studyRun.current);
+  const saved = loadStudy(localStorage, deck.storageKey, deck);
   return renderBibleCard({
-    ...SCIENCE_PLAY,
-    deck,
+    ...studyHooks(deck),
     card,
-    run: scienceRun,
+    run: studyRun,
     pick: saved.pick,
     onTogglePick: () => {
-      const next = saveSciencePick(loadScience(localStorage), !saved.pick);
-      saveScience(localStorage, next);
-      if (scienceRun?.phase === "ask" && card) dealScienceRun(scienceRun, card, next.pick);
+      const next = saveStudyPick(saved, !saved.pick);
+      saveStudy(localStorage, deck.storageKey, deck, next);
+      if (studyRun?.phase === "ask" && card) dealBibleRun(studyRun, card, next.pick);
       render();
     },
-    onSubmit: () => finishScienceAnswer(scienceRun.draft),
-    onChoice: (choice) => finishScienceAnswer(choice),
-    onBool: (value) => finishScienceAnswer(value),
+    onSubmit: () => finishStudyAnswer(studyRun.draft),
+    onChoice: (choice) => finishStudyAnswer(choice),
+    onBool: (value) => finishStudyAnswer(value),
+    onKey: (key) => {
+      if (!studyRun || studyRun.phase !== "ask") return;
+      studyRun.fresh = false;
+      studyRun.draft = key === "delete" ? studyRun.draft.slice(0, -1) : (studyRun.draft.length >= 6 ? studyRun.draft : `${studyRun.draft}${key}`);
+      render();
+    },
     onOrderChange: () => render(),
-    onOrderSubmit: () => finishScienceAnswer(""),
+    onOrderSubmit: () => finishStudyAnswer(""),
     onNext: () => {
-      if (!scienceRun || scienceRun.done) {
-        scienceRun = null;
-        screen = "science";
+      if (!studyRun || studyRun.done) {
+        studyRun = null;
+        screen = "study";
         render();
         return;
       }
-      scienceRun.current = scienceRun.queue[0];
-      scienceRun.phase = "ask";
-      scienceRun.result = null;
-      scienceRun.flipSeen = false;
-      scienceRun.fresh = true;
-      dealScienceRun(scienceRun, scienceCardById(deck, scienceRun.current), loadScience(localStorage).pick);
+      studyRun.current = studyRun.queue[0];
+      studyRun.phase = "ask";
+      studyRun.result = null;
+      studyRun.flipSeen = false;
+      studyRun.fresh = true;
+      dealBibleRun(studyRun, bibleCardById(deck, studyRun.current), loadStudy(localStorage, deck.storageKey, deck).pick);
       render();
     },
-    onBack: () => { scienceRun = null; screen = "science"; render(); },
+    onBack: () => { studyRun = null; screen = "study"; render(); },
     onHome: goHome,
   });
 }
@@ -2953,7 +2926,7 @@ function el(tag, attrs = {}, children = []) {
 }
 
 function render() {
-  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay", "colors", "colorpack", "colorplay", "flash", "flashplay", "bible", "bibleplay", "science", "scienceplay"].includes(screen);
+  const plain = ["home", "math", "reading", "gymhome", "gym", "gymdone", "pin", "parent", "dino", "dinoplay", "colors", "colorpack", "colorplay", "flash", "flashplay", "study", "studyplay"].includes(screen);
   if ((screen === "gym" || screen === "gymdone") && !gym) screen = "home";
   if ((screen === "sprint" || screen === "sprintdone") && !sprint) screen = "home";
   document.title = plain ? "Grade 3 study" : `${setTitle} · ${roundLabel}`;
@@ -2965,11 +2938,8 @@ function render() {
   if (screen === "gym" && gym?.question?.kind === "spell" && !gym.feedback?.done) {
     window.setTimeout(() => document.querySelector("[data-spell-input]")?.focus(), 0);
   }
-  if (screen === "bibleplay" && bibleRun?.phase === "ask" && bibleRun.mode === "type") {
-    window.setTimeout(() => document.querySelector("[data-bible-input]")?.focus(), 0);
-  }
-  if (screen === "scienceplay" && scienceRun?.phase === "ask" && scienceRun.mode === "type") {
-    window.setTimeout(() => document.querySelector("[data-science-input]")?.focus(), 0);
+  if (screen === "studyplay" && studyRun?.phase === "ask" && studyRun.mode === "type" && studyDeckById(studyDeckId)?.input !== "number") {
+    window.setTimeout(() => document.querySelector("[data-study-input]")?.focus(), 0);
   }
   const shell = el("main", { class: "shell" });
   if (screen === "home") shell.append(renderHome());
@@ -2981,10 +2951,8 @@ function render() {
   else if (screen === "colorplay") shell.append(renderColorPlay());
   else if (screen === "flash") shell.append(renderFlashScreen());
   else if (screen === "flashplay") shell.append(renderFlashPlayScreen());
-  else if (screen === "bible") shell.append(renderBibleScreen());
-  else if (screen === "bibleplay") shell.append(renderBiblePlayScreen());
-  else if (screen === "science") shell.append(renderScienceScreen());
-  else if (screen === "scienceplay") shell.append(renderSciencePlayScreen());
+  else if (screen === "study") shell.append(renderStudyScreen());
+  else if (screen === "studyplay") shell.append(renderStudyPlayScreen());
   else if (screen === "reading") shell.append(renderReadingList());
   else if (screen === "gymhome") shell.append(renderGymHome());
   else if (screen === "gym") shell.append(renderGym());

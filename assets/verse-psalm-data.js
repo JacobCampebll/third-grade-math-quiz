@@ -1,0 +1,126 @@
+// Psalm 139:16 memory cards. Class wording (CSB). Do not swap translations.
+
+const RAW = [
+  {
+    id: 1,
+    q: "Fill in the blank. Psalm 139:16 begins, \"Your eyes saw me when I was _____.\"",
+    a: "formless",
+    type: "fill-in",
+    choices: ["forgotten", "finished", "fearless"],
+    accept: ["formless"],
+  },
+  {
+    id: 2,
+    q: "Fill in the blank. \"All my days were written in Your _____.\"",
+    a: "book",
+    type: "fill-in",
+    choices: ["sand", "palace", "river"],
+    accept: ["book", "Your book"],
+  },
+  {
+    id: 3,
+    q: "Fill in the blank. \"And _____ before a single one of them began.\"",
+    a: "planned",
+    type: "fill-in",
+    choices: ["hidden", "copied", "forgotten"],
+    accept: ["planned"],
+  },
+  {
+    id: 4,
+    q: "Choose the missing word. \"And planned before a _____ one of them began.\"",
+    a: "single",
+    type: "multiple-choice",
+    choices: ["second", "sudden", "silent"],
+    accept: ["single"],
+  },
+  {
+    id: 5,
+    q: "Fill in both blanks. \"Your _____ saw me when I was _____.\"",
+    a: "eyes, formless",
+    type: "fill-in",
+    choices: ["ears, formless", "eyes, forgotten", "hands, formless"],
+    accept: ["eyes, formless", "eyes formless", "eyes and formless"],
+  },
+  {
+    id: 6,
+    q: "Fill in the three blanks. \"All my _____ were _____ in Your _____.\"",
+    a: "days, written, book",
+    type: "fill-in",
+    choices: ["days, hidden, book", "years, written, book", "days, written, sand"],
+    accept: ["days, written, book", "days written book", "days, written, Your book"],
+  },
+  {
+    id: 7,
+    q: "Fill in the three blanks. \"And _____ before a _____ one of them _____.\"",
+    a: "planned, single, began",
+    type: "fill-in",
+    choices: ["planned, second, began", "hidden, single, began", "planned, single, ended"],
+    accept: ["planned, single, began", "planned single began"],
+  },
+  {
+    id: 8,
+    q: "Put these parts of Psalm 139:16 in the right order.",
+    a: "Your eyes saw me when I was formless; all my days were written in Your book and planned before a single one of them began.",
+    type: "order",
+    choices: [
+      "All my days were written in Your book; and planned before a single one of them began; Your eyes saw me when I was formless.",
+      "And planned before a single one of them began; Your eyes saw me when I was formless; all my days were written in Your book.",
+      "Your eyes saw me when I was formless; and planned before a single one of them began; all my days were written in Your book.",
+    ],
+    parts: [
+      "Your eyes saw me when I was formless",
+      "all my days were written in Your book",
+      "and planned before a single one of them began",
+    ],
+    accept: [
+      "Your eyes saw me when I was formless; all my days were written in Your book and planned before a single one of them began.",
+      "Your eyes saw me when I was formless, all my days were written in Your book and planned before a single one of them began.",
+      "Your eyes saw me when I was formless. All my days were written in Your book and planned before a single one of them began.",
+    ],
+  },
+  {
+    id: 9,
+    q: "Type all of Psalm 139:16 from memory.",
+    a: "Your eyes saw me when I was formless; all my days were written in Your book and planned before a single one of them began.",
+    type: "fill-in",
+    choices: [
+      "Your eyes saw my unformed body; all the days ordained for me were written in your book before one of them came to be.",
+      "Your eyes saw me when I was formless; all my days were written in the sand and planned after a single one of them began.",
+      "The Lord is my shepherd; I shall not want.",
+    ],
+    accept: [
+      "Your eyes saw me when I was formless; all my days were written in Your book and planned before a single one of them began.",
+      "Your eyes saw me when I was formless, all my days were written in Your book and planned before a single one of them began.",
+      "Your eyes saw me when I was formless. All my days were written in Your book and planned before a single one of them began.",
+      "Your eyes saw me when I was formless all my days were written in Your book and planned before a single one of them began.",
+    ],
+  },
+  {
+    id: 10,
+    q: "What is the book and verse for this memory verse?",
+    a: "Psalm 139:16",
+    type: "fill-in",
+    choices: ["Psalm 23:1", "John 3:16", "Exodus 3:14"],
+    accept: ["Psalm 139:16", "Psalms 139:16", "Ps. 139:16", "Ps 139:16", "Psalm 139 16", "Psalms 139 16"],
+  },
+];
+
+export const VERSE_CARDS = RAW.map((card) => (card.id === 9 ? { ...card, loosePunct: true, long: true } : card));
+
+export const VERSE_DECK = {
+  id: "psalm-139-16",
+  title: "Psalm 139:16 Memory",
+  subject: "Bible",
+  kickerLabel: "Memory verse",
+  testDate: null,
+  when: "Extra practice",
+  area: "extra",
+  storageKey: "g3-verse-psalm-139-16-v1",
+  input: "text",
+  tone: "purple",
+  art: "book",
+  mark: "VERSE",
+  prefix: "study",
+  cardNoun: "Verse Card",
+  cards: VERSE_CARDS,
+};
