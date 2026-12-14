@@ -229,7 +229,7 @@ test("strategy jumps, give-and-take, and counting up agree with the number", () 
   assert.match(count.hint, /count up/i);
 });
 
-test("unit 3 stays on This Week until a deck date is set, and the shell stays v22", () => {
+test("unit 3 stays on This Week until a deck date is set, and the shell stays v23", () => {
   assert.equal(deckArea(UNIT3_DECK, "2026-12-14"), "week");
   assert.equal(deckKicker(UNIT3_DECK, "2026-12-14"), "Math");
   assert.equal(deckArea(UNIT3_DECK, "2026-12-13"), "extra");
@@ -258,7 +258,7 @@ test("unit 3 stays on This Week until a deck date is set, and the shell stays v2
   assert.match(play, /card\.hint/);
   assert.match(play, /data-study-explain/);
   assert.match(quiz, /pad: deck\.input === "number"/);
-  assert.match(worker, /g3-study-v22/);
+  assert.match(worker, /g3-study-v23/);
   assert.match(worker, /math-unit3-data\.js/);
   assert.doesNotMatch(quiz, /Unit 3 Math Test Practice/);
 });

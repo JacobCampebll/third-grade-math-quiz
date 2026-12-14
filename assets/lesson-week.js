@@ -471,6 +471,9 @@ export const LESSONS = [
     bigIdea: "How can we prepare for weather?",
     start: "2026-12-14",
     end: "2026-12-17",
+    // Wednesday, December 16, 2026. Home labels and Past tests read this date.
+    testDate: "2026-12-16",
+    kickerLabel: "Test",
     note: "Unit 2, Lesson 5. Big idea: How can we prepare for weather? Christmas break starts December 18.",
     activities: [
       {

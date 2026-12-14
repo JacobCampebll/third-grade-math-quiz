@@ -215,7 +215,7 @@ test("science progress stays in its own localStorage key", () => {
   assert.equal(again.star, false);
 });
 
-test("Science plants stay reachable from deck data and the shell is g3-study-v22", () => {
+test("Science plants stay reachable from deck data and the shell is g3-study-v23", () => {
   assert.doesNotMatch(quiz, /Tomorrow's test/);
   assert.doesNotMatch(quiz, /Study deck/);
   assert.doesNotMatch(quiz, /Friday, December 4, 2026 \(tomorrow\)/);
@@ -235,7 +235,7 @@ test("Science plants stay reachable from deck data and the shell is g3-study-v22
   assert.match(play, /data-science-input|data-\$\{prefix\}-input/);
   assert.match(play, /data-study-pad/);
   assert.doesNotMatch(play, /flash-key/);
-  assert.match(worker, /g3-study-v22/);
+  assert.match(worker, /g3-study-v23/);
   assert.match(worker, /science-plants-data\.js/);
   assert.match(worker, /science\.js\?v=study21/);
   assert.match(worker, /quiz\.js\?v=study22/);

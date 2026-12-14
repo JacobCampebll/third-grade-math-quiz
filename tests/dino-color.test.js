@@ -184,7 +184,7 @@ test("the activity is on the math menu and in the offline shell", () => {
   assert.match(quiz, /Try that product again|dino-play\.js\?v=study17/);
   assert.match(play, /Try that product again/);
   assert.match(play, /data-tap-fill/);
-  assert.match(worker, /g3-study-v22/);
+  assert.match(worker, /g3-study-v23/);
   assert.ok(worker.includes('"./assets/dino-color.js?v=study16"'));
   assert.ok(worker.includes('"./assets/dino-play.js?v=study17"'));
   assert.match(html, /quiz\.js\?v=study22/);

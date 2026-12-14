@@ -170,6 +170,10 @@ test("home sections on December 14 come from deck data", () => {
   assert.equal(home[0].tiles[0].name, "Unit 3 Math Test Practice");
   assert.equal(home[0].tiles[0].kicker, "Math");
   assert.equal(home[0].tiles[1].name, "Hot Enough to Fry an Egg");
+  assert.deepEqual(
+    home[0].tiles.filter((tile) => tile.activityId).map((tile) => tile.kicker),
+    Array(5).fill("Test Wednesday, Dec 16"),
+  );
   assert.equal(home[1].title, "Extra practice");
   assert.deepEqual(home[1].tiles.map((tile) => tile.deckId), ["psalm-139-16", "cold-blooded", "multidigit-add-sub"]);
   for (const tile of home[1].tiles) {
@@ -208,9 +212,11 @@ test("date kickers move with the calendar and do not invent a Monday spelling li
   assert.equal(area("2026-12-03", "upcoming").tiles.map((tile) => tile.kicker).join(" "), "Tomorrow's test Tomorrow's test");
   assert.equal(area("2026-12-03", "past"), null);
   assert.equal(area("2026-12-13", "week").title, "Next week");
+  assert.equal(area("2026-12-13", "week").tiles.find((tile) => tile.activityId === "read").kicker, "Test Wednesday, Dec 16");
   assert.equal(area("2026-12-18", "week"), null);
   const afterBreak = area("2026-12-18", "extra");
-  assert.ok(afterBreak.tiles.some((tile) => tile.activityId === "read"));
+  assert.equal(afterBreak.tiles.some((tile) => tile.activityId === "read"), false);
+  assert.ok(area("2026-12-18", "past").tiles.some((tile) => tile.activityId === "read"));
   assert.ok(afterBreak.tiles.some((tile) => tile.deckId === "cold-blooded"));
   assert.ok(afterBreak.tiles.some((tile) => tile.deckId === "unit3-math-test"));
   assert.equal(lessonSource.includes("Get the Facts"), false);
@@ -219,11 +225,54 @@ test("date kickers move with the calendar and do not invent a Monday spelling li
   assert.equal(READ_PASSAGES.length, 24);
 });
 
+test("Lesson 5 tiles follow the December 16 test date and Unit 3 stays undated", () => {
+  const lessonTiles = (today) => arrangeHome(today)
+    .flatMap((section) => section.tiles)
+    .filter((tile) => tile.lessonId === "lesson-5");
+  const sectionFor = (today, activityId) => arrangeHome(today)
+    .find((section) => section.tiles.some((tile) => tile.activityId === activityId))?.id;
+  const mathTile = (today) => {
+    const home = arrangeHome(today);
+    const section = home.find((item) => item.tiles.some((tile) => tile.deckId === "unit3-math-test"));
+    return { section: section?.id, kicker: section?.tiles.find((tile) => tile.deckId === "unit3-math-test").kicker };
+  };
+
+  assert.deepEqual(lessonTiles("2026-12-14").map((tile) => tile.kicker), Array(5).fill("Test Wednesday, Dec 16"));
+  assert.equal(sectionFor("2026-12-14", "read"), "week");
+  assert.deepEqual(mathTile("2026-12-14"), { section: "week", kicker: "Math" });
+
+  assert.deepEqual(lessonTiles("2026-12-15").map((tile) => tile.kicker), Array(5).fill("Tomorrow's test"));
+  assert.equal(sectionFor("2026-12-15", "spell"), "week");
+  assert.deepEqual(mathTile("2026-12-15"), { section: "week", kicker: "Math" });
+
+  assert.deepEqual(lessonTiles("2026-12-16").map((tile) => tile.kicker), Array(5).fill("Test today"));
+  assert.equal(sectionFor("2026-12-16", "grammar"), "week");
+  assert.equal(sectionFor("2026-12-16", "read"), "week");
+  assert.deepEqual(mathTile("2026-12-16"), { section: "week", kicker: "Math" });
+
+  assert.deepEqual(lessonTiles("2026-12-17").map((tile) => tile.activityId), ["read", "vocab", "spell", "meanings", "grammar"]);
+  assert.deepEqual(lessonTiles("2026-12-17").map((tile) => tile.kicker), [
+    "Reading", "Vocabulary", "Hear it, type it", "Multiple meanings", "Grammar",
+  ]);
+  assert.equal(sectionFor("2026-12-17", "read"), "past");
+  assert.equal(sectionFor("2026-12-17", "vocab"), "past");
+  assert.equal(sectionFor("2026-12-17", "meanings"), "past");
+  assert.deepEqual(mathTile("2026-12-17"), { section: "week", kicker: "Math" });
+
+  assert.equal(sectionFor("2026-12-18", "read"), "past");
+  assert.equal(sectionFor("2026-12-18", "grammar"), "past");
+  assert.deepEqual(mathTile("2026-12-18"), { section: "extra", kicker: "Math" });
+  assert.doesNotMatch(quiz, /2026-12-16/);
+  assert.doesNotMatch(quiz, /Test Wednesday/);
+});
+
 test("Lesson 5 rides the reading, word, and spelling players", () => {
   const lesson = LESSONS[0];
   assert.equal(lesson.id, "lesson-5");
   assert.equal(lesson.start, "2026-12-14");
   assert.equal(lesson.end, "2026-12-17");
+  assert.equal(lesson.testDate, "2026-12-16");
+  assert.equal(lesson.kickerLabel, "Test");
   assert.equal(lesson.bigIdea, "How can we prepare for weather?");
   assert.deepEqual(LESSON_VOCAB.map((entry) => entry.def), [
     "relating to the South Pole or surrounding regions",
@@ -282,7 +331,7 @@ test("Lesson 5 rides the reading, word, and spelling players", () => {
   const words = text.split(/\s+/).filter(Boolean).length;
   assert.equal(words >= 90 && words <= 160, true, String(words));
 
-  assert.match(worker, /g3-study-v22/);
+  assert.match(worker, /g3-study-v23/);
   for (const file of ["verse-psalm-data.js", "science-cold-data.js", "math-multidigit-data.js", "math-unit3-data.js", "lesson-week.js", "study-home.js?v=study22"]) {
     assert.match(worker, new RegExp(file.replace("?", "\\?")));
   }

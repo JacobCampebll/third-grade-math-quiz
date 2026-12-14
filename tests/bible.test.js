@@ -125,7 +125,7 @@ test("order parts must match the stored order, and a missed card comes back late
   assert.deepEqual(again, [2, 3, 4, 1, 5]);
 });
 
-test("Bible stays reachable from deck data and the shell is g3-study-v22", () => {
+test("Bible stays reachable from deck data and the shell is g3-study-v23", () => {
   assert.equal(BIBLE_DECK.testDate, "2026-12-04");
   assert.equal(BIBLE_DECK.storageKey, "g3-bible-v1");
   assert.doesNotMatch(BIBLE_DECK.title, /tomorrow/i);
@@ -144,7 +144,7 @@ test("Bible stays reachable from deck data and the shell is g3-study-v22", () =>
   assert.match(play, /data-bible-input/);
   assert.match(play, /data-study-input/);
   assert.doesNotMatch(play, /flash-key/);
-  assert.match(worker, /g3-study-v22/);
+  assert.match(worker, /g3-study-v23/);
   assert.match(worker, /bible-quiz-data\.js/);
   assert.match(worker, /bible\.js\?v=study22/);
   assert.match(worker, /bible-play\.js\?v=study22/);
