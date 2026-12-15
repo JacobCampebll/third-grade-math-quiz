@@ -2,7 +2,7 @@
 // Official number answers are digits with no comma. The number pad still
 // accepts a comma form because these cards are marked numeric.
 //
-// The test day is unknown. Leave testDate null until it is set to "YYYY-MM-DD".
+// The test is Tuesday, December 15, 2026.
 // Home labels read testDate (and kickerLabel). The deck screen reads `when`.
 
 const COMP_HINT = "When adding, if one number goes up, the other goes down. When subtracting, both move the same way.";
@@ -364,8 +364,8 @@ export const UNIT3_DECK = {
   title: "Unit 3 Math Test Practice",
   subject: "Math",
   kickerLabel: "Math",
-  testDate: null,
-  when: "Unit 3 test",
+  testDate: "2026-12-15",
+  when: "Tuesday, December 15, 2026",
   area: "week",
   storageKey: "g3-math-unit3-v1",
   input: "number",

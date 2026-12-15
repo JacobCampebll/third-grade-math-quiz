@@ -69,10 +69,10 @@ export function activityKicker(lesson, activity, today) {
 }
 
 export function deckArea(deck, today, lessons = LESSONS) {
+  if (deck?.testDate && deck.testDate < today) return "past";
   const duringWeek = lessons.some((lesson) => lessonPhase(lesson, today) === "this");
   if (deck?.area === "week" && duringWeek) return "week";
   if (deck?.area === "extra" || !deck?.testDate) return "extra";
-  if (deck.testDate < today) return "past";
   return "upcoming";
 }
 
@@ -188,4 +188,95 @@ export function arrangeHome(today, lessons = LESSONS, decks = STUDY_DECKS) {
     });
   }
   return areas;
+}
+
+const UPCOMING_DAYS = 7;
+
+function weekdayName(iso) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return WEEKDAYS[new Date(year, month - 1, day).getDay()];
+}
+
+function testUrgency(testDate, today) {
+  if (testDate === today) return "today";
+  if (testDate === shiftDay(today, 1)) return "tomorrow";
+  return "soon";
+}
+
+function bannerHeadline(urgency, testDate, testName) {
+  if (urgency === "today") return `TODAY: ${testName}`;
+  if (urgency === "tomorrow") return `TOMORROW: ${testName}`;
+  return weekdayName(testDate);
+}
+
+function activitySubtitle(activity, testName) {
+  if (testName && testName !== activity.name) return activity.name;
+  return activity.note || "";
+}
+
+export function upcomingTests(today, lessons = LESSONS, decks = STUDY_DECKS) {
+  const last = shiftDay(today, UPCOMING_DAYS);
+  const items = [];
+  const push = (item) => {
+    items.push({ ...item, order: items.length });
+  };
+  for (const deck of decks) {
+    if (!deck?.testDate || deck.testDate < today || deck.testDate > last) continue;
+    const urgency = testUrgency(deck.testDate, today);
+    const testName = deck.testName || `${deck.subject || deck.kickerLabel || "Test"} Test`;
+    const headline = bannerHeadline(urgency, deck.testDate, testName);
+    push({
+      id: deck.id,
+      kind: "deck",
+      deckId: deck.id,
+      lessonId: "",
+      activityId: "",
+      testDate: deck.testDate,
+      urgency,
+      kicker: urgency === "soon" ? headline : "",
+      headline: urgency === "soon" ? testName : headline,
+      note: deck.title,
+      tone: deck.tone || "red",
+      art: deck.art || "star",
+      symbol: deck.symbol || "",
+    });
+  }
+  for (const lesson of lessons) {
+    if (!lesson?.testDate || lesson.testDate < today || lesson.testDate > last) continue;
+    const urgency = testUrgency(lesson.testDate, today);
+    for (const activity of lesson.activities) {
+      const testName = activity.testName || activity.name;
+      const headline = bannerHeadline(urgency, lesson.testDate, testName);
+      push({
+        id: `${lesson.id}-${activity.id}`,
+        kind: "activity",
+        deckId: "",
+        lessonId: lesson.id,
+        activityId: activity.id,
+        testDate: lesson.testDate,
+        urgency,
+        kicker: urgency === "soon" ? headline : "",
+        headline: urgency === "soon" ? testName : headline,
+        note: activitySubtitle(activity, testName),
+        tone: activity.tone || "blue",
+        art: activity.art || "star",
+        symbol: activity.symbol || "",
+      });
+    }
+  }
+  items.sort((left, right) => {
+    if (left.testDate !== right.testDate) return left.testDate < right.testDate ? -1 : 1;
+    return left.order - right.order;
+  });
+  return items.map(({ order, ...item }) => item);
+}
+
+export function upcomingBanner(today, lessons = LESSONS, decks = STUDY_DECKS) {
+  const tiles = upcomingTests(today, lessons, decks);
+  if (!tiles.length) return null;
+  return {
+    title: "Upcoming Tests",
+    note: "Tap a card to practice.",
+    tiles,
+  };
 }

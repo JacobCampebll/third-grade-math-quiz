@@ -157,7 +157,7 @@ import {
   studyMasteredCount,
 } from "./bible.js?v=study22";
 import { cueBible, renderBibleCard, renderBibleMenu } from "./bible-play.js?v=study22";
-import { activityById, arrangeHome, buildChoice, deckArea, deckById as studyDeckById } from "./study-home.js?v=study22";
+import { activityById, arrangeHome, buildChoice, deckArea, deckById as studyDeckById, upcomingBanner } from "./study-home.js?v=study22";
 import { SPRINT_SECONDS, sprintQuestion, sprintStars, sprintType } from "./sprint.js?v=study13";
 import { PASSAGE_SETS } from "./passages.js?v=study13";
 import {
@@ -350,6 +350,7 @@ function renderHome() {
   const boss = bossState(gymData, todayString());
   const readingDone = READING_SETS.filter((set) => isComplete(loadQuizState(localStorage, set.questions, set.storageKey), set.questions)).length;
   return el("section", { class: "card", "data-screen": "home" }, [
+    ...renderUpcomingBanner(),
     el("div", { class: "home-banner" }, [
       el("button", { type: "button", class: "knight-button", "data-knight": "true", "aria-label": "Change your knight", onClick: () => { screen = "knight"; render(); } }, [mascot("hop")]),
       el("div", { class: "home-hello" }, [
@@ -1808,6 +1809,46 @@ function studyProgressNote(deck) {
   const mastered = studyMasteredCount(saved, deck.id);
   if (!mastered) return `${deck.cards.length} cards`;
   return `${mastered} of ${deck.cards.length} mastered`;
+}
+
+function upcomingTone(item) {
+  if (item.urgency === "today") return "red";
+  if (item.urgency === "tomorrow") return "orange";
+  return item.tone;
+}
+
+function renderUpcomingTile(item) {
+  const tone = upcomingTone(item);
+  return tile({
+    attrs: {
+      "data-upcoming": item.urgency,
+      "data-upcoming-id": item.id,
+      ...(item.deckId ? { "data-study": item.deckId } : {}),
+      ...(item.lessonId ? { "data-lesson": item.lessonId, "data-activity": item.activityId } : {}),
+    },
+    tone,
+    extraClass: `urgent-${item.urgency}`,
+    art: item.symbol ? symbolBrick(item.symbol, tone) : brickBuild(item.art || "star"),
+    kicker: item.kicker,
+    name: item.headline,
+    note: item.note,
+    onClick: () => {
+      if (item.deckId) openStudy(item.deckId);
+      else startLesson(item.lessonId, item.activityId);
+    },
+  });
+}
+
+function renderUpcomingBanner() {
+  const banner = upcomingBanner(todayString());
+  if (!banner) return [];
+  const loud = banner.tiles.filter((item) => item.urgency !== "soon");
+  const soon = banner.tiles.filter((item) => item.urgency === "soon");
+  const kids = [el("h2", {}, banner.title)];
+  if (banner.note) kids.push(el("p", { class: "section-note" }, banner.note));
+  if (loud.length) kids.push(el("div", { class: "urgent-loud" }, loud.map(renderUpcomingTile)));
+  if (soon.length) kids.push(el("div", { class: "cards two upcoming-soon" }, soon.map(renderUpcomingTile)));
+  return [el("div", { class: "upcoming-tests", "data-upcoming-tests": "true" }, kids)];
 }
 
 function renderStudyAreas() {

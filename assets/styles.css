@@ -70,6 +70,17 @@ h1, .prompt {
 
 h1 { font-size: clamp(2.2rem, 5vw, 3.2rem); margin: 8px 0 12px; }
 h2 { font-size: 1.5rem; font-weight: 900; margin: 34px 0 4px; }
+.upcoming-tests { margin: 0 0 6px; }
+.upcoming-tests h2 { margin-top: 0; font-size: clamp(1.7rem, 3vw, 2.1rem); }
+.urgent-loud { display: grid; gap: 16px; margin-top: 12px; }
+.upcoming-soon { margin-top: 14px; }
+.subject.urgent-today,
+.subject.urgent-tomorrow { min-height: 132px; }
+.subject.urgent-today { min-height: 168px; }
+.subject.urgent-today .subject-name { font-size: clamp(2rem, 4.6vw, 2.8rem); }
+.subject.urgent-tomorrow .subject-name { font-size: clamp(1.7rem, 3.6vw, 2.35rem); }
+.subject.urgent-today .tile-art,
+.subject.urgent-tomorrow .tile-art { width: 104px; height: 96px; }
 .lede { font-size: 1.28rem; margin-top: 0; }
 .prompt { font-size: clamp(1.6rem, 3vw, 2.1rem); margin: 20px 0; }
 .section-note { margin: 0; font-size: 1.05rem; color: var(--soft-ink); }
@@ -728,6 +739,10 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
   .row { grid-template-columns: 1fr; }
   .tile-art { width: 68px; height: 66px; }
   .subject-name { font-size: 1.4rem; }
+  .subject.urgent-today .subject-name { font-size: 1.85rem; }
+  .subject.urgent-tomorrow .subject-name { font-size: 1.55rem; }
+  .subject.urgent-today .tile-art,
+  .subject.urgent-tomorrow .tile-art { width: 76px; height: 72px; }
   .home-banner .mascot { width: 64px; }
 }
 

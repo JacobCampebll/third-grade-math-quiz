@@ -34,14 +34,14 @@ function equationHolds(equation, letter, value) {
   return sideValue(left) === sideValue(right);
 }
 
-test("unit 3 deck is 40 mixed original cards on the undated week tile", () => {
+test("unit 3 deck is 40 mixed original cards for Tuesday, December 15", () => {
   assert.equal(UNIT3_CARDS.length, 40);
   assert.deepEqual(UNIT3_CARDS.map((card) => card.id), Array.from({ length: 40 }, (_, index) => index + 1));
   assert.equal(new Set(UNIT3_CARDS.map((card) => card.q)).size, 40);
   assert.equal(UNIT3_DECK.id, "unit3-math-test");
   assert.equal(UNIT3_DECK.title, "Unit 3 Math Test Practice");
-  assert.equal(UNIT3_DECK.testDate, null);
-  assert.equal(UNIT3_DECK.when, "Unit 3 test");
+  assert.equal(UNIT3_DECK.testDate, "2026-12-15");
+  assert.equal(UNIT3_DECK.when, "Tuesday, December 15, 2026");
   assert.equal(UNIT3_DECK.area, "week");
   assert.equal(UNIT3_DECK.input, "number");
   assert.equal(UNIT3_DECK.storageKey, "g3-math-unit3-v1");
@@ -229,15 +229,28 @@ test("strategy jumps, give-and-take, and counting up agree with the number", () 
   assert.match(count.hint, /count up/i);
 });
 
-test("unit 3 stays on This Week until a deck date is set, and the shell stays v23", () => {
+test("unit 3 is first on This Week through December 15, then Past tests, and the shell stays v23", () => {
+  assert.equal(deckKicker(UNIT3_DECK, "2026-12-14"), "Tomorrow's test");
   assert.equal(deckArea(UNIT3_DECK, "2026-12-14"), "week");
-  assert.equal(deckKicker(UNIT3_DECK, "2026-12-14"), "Math");
-  assert.equal(deckArea(UNIT3_DECK, "2026-12-13"), "extra");
-  assert.equal(deckArea(UNIT3_DECK, "2026-12-18"), "extra");
-  const home = arrangeHome("2026-12-14");
-  assert.equal(home[0].id, "week");
-  assert.equal(home[0].tiles[0].deckId, "unit3-math-test");
-  assert.equal(home[1].tiles.some((tile) => tile.deckId === "unit3-math-test"), false);
+  assert.equal(deckKicker(UNIT3_DECK, "2026-12-15"), "Test today");
+  assert.equal(deckArea(UNIT3_DECK, "2026-12-15"), "week");
+  assert.equal(deckKicker(UNIT3_DECK, "2026-12-16"), "Math");
+  assert.equal(deckArea(UNIT3_DECK, "2026-12-16"), "past");
+  assert.equal(deckArea(UNIT3_DECK, "2026-12-13"), "upcoming");
+  assert.equal(deckKicker(UNIT3_DECK, "2026-12-13"), "Math Tuesday 12/15");
+
+  const monday = arrangeHome("2026-12-14");
+  assert.equal(monday[0].id, "week");
+  assert.equal(monday[0].tiles[0].deckId, "unit3-math-test");
+  assert.equal(monday[0].tiles[0].kicker, "Tomorrow's test");
+  assert.equal(monday[0].tiles[1].activityId, "read");
+  const tuesday = arrangeHome("2026-12-15");
+  assert.equal(tuesday.find((section) => section.id === "week").tiles[0].deckId, "unit3-math-test");
+  assert.equal(tuesday.find((section) => section.id === "week").tiles[0].kicker, "Test today");
+  const wednesday = arrangeHome("2026-12-16");
+  assert.equal(wednesday.find((section) => section.id === "week").tiles.some((tile) => tile.deckId === "unit3-math-test"), false);
+  assert.ok(wednesday.find((section) => section.id === "past").tiles.some((tile) => tile.deckId === "unit3-math-test"));
+  assert.equal(wednesday.find((section) => section.id === "week").tiles[0].activityId, "read");
 
   const dated = { ...UNIT3_DECK, testDate: "2026-12-21" };
   assert.equal(deckArea(dated, "2026-12-14"), "week");
