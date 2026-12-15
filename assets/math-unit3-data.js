@@ -1,6 +1,6 @@
 // Unit 3 math test practice. Original problems for the same skills.
 // Official number answers are digits with no comma. The number pad still
-// accepts a comma form because these cards are marked numeric.
+// accepts a comma form, spaces, and leading zeros because these cards are marked numeric.
 //
 // The test is Tuesday, December 15, 2026.
 // Home labels read testDate (and kickerLabel). The deck screen reads `when`.

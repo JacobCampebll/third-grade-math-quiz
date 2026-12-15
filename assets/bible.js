@@ -15,13 +15,26 @@ export function normalizeBibleAnswer(value) {
     .toLowerCase();
 }
 
-// Number cards ignore commas. The full-verse card ignores comma, semicolon,
-// period, and similar marks so only the words have to match.
+// Number cards compare digits only. Spaces and commas are stripped, then the
+// remaining digits are read as a number, so 800, 0800, and 8 00 all match.
+// The full-verse card ignores comma, semicolon, period, and similar marks so
+// only the words have to match.
 export function normalizeStudyAnswer(value, card) {
   let text = normalizeBibleAnswer(value);
-  if (card?.numeric) text = text.replace(/,/g, "");
+  if (card?.numeric) {
+    const digits = text.replace(/[\s,]/g, "");
+    text = /^\d+$/.test(digits) ? String(Number(digits)) : digits;
+  }
   if (card?.loosePunct) text = text.replace(/[.,;:!?]+/g, " ").replace(/\s+/g, " ").trim();
   return text;
+}
+
+// Number pad for study cards. Digits accumulate up to 6. Delete drops the last one.
+export function appendStudyDigit(draft, key) {
+  const text = String(draft ?? "");
+  if (key === "delete") return text.slice(0, -1);
+  if (text.length >= 6) return text;
+  return `${text}${key}`;
 }
 
 function acceptedSet(card) {

@@ -322,7 +322,7 @@ test("upcoming tests sit soonest first and drop off after the day", () => {
   const css = readFileSync(new URL("../assets/styles.css", import.meta.url), "utf8");
   assert.match(css, /urgent-today/);
   assert.match(css, /urgent-tomorrow/);
-  assert.match(worker, /g3-study-v23/);
+  assert.match(worker, /g3-study-v24/);
 });
 
 test("Lesson 5 rides the reading, word, and spelling players", () => {
@@ -390,7 +390,7 @@ test("Lesson 5 rides the reading, word, and spelling players", () => {
   const words = text.split(/\s+/).filter(Boolean).length;
   assert.equal(words >= 90 && words <= 160, true, String(words));
 
-  assert.match(worker, /g3-study-v23/);
+  assert.match(worker, /g3-study-v24/);
   for (const file of ["verse-psalm-data.js", "science-cold-data.js", "math-multidigit-data.js", "math-unit3-data.js", "lesson-week.js", "study-home.js?v=study22"]) {
     assert.match(worker, new RegExp(file.replace("?", "\\?")));
   }

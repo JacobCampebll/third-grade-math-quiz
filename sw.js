@@ -1,4 +1,4 @@
-const CACHE_NAME = "g3-study-v23";
+const CACHE_NAME = "g3-study-v24";
 
 // A document is this worker's own directory (with or without a trailing
 // slash) or any HTML file. The directory is "/" at the site root and the

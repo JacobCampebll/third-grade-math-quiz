@@ -255,7 +255,7 @@ test("site files stay static and label round 2", () => {
   assert.match(html, /apple-mobile-web-app-capable/);
   assert.match(html, /apple-touch-icon/);
   assert.match(html, /serviceWorker\.register\("sw\.js", \{ scope: "\.\/" \}\)/);
-  assert.match(worker, /g3-study-v23/);
+  assert.match(worker, /g3-study-v24/);
   assert.doesNotMatch(worker, /third-grade-math-quiz/);
   assert.match(worker, /request\.mode === "navigate"/);
 });

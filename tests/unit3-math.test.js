@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { bibleMode, gradeBibleCard } from "../assets/bible.js";
+import { appendStudyDigit, bibleMode, dealBibleRun, gradeBibleCard, startBibleRun } from "../assets/bible.js";
 import { UNIT3_CARDS, UNIT3_DECK } from "../assets/math-unit3-data.js";
-import { arrangeHome, deckArea, deckById, deckKicker } from "../assets/study-home.js";
+import { STUDY_DECKS, arrangeHome, deckArea, deckById, deckKicker } from "../assets/study-home.js";
 
 const worker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 const play = readFileSync(new URL("../assets/bible-play.js", import.meta.url), "utf8");
 const quiz = readFileSync(new URL("../assets/quiz.js", import.meta.url), "utf8");
 
 const BANNED = [45, 365, 350, 650, 248, 152, 317, 198, 467, 238, 652, 397, 342, 75, 28, 295, 64, 29, 183, 46, 302, 288];
+
+function typeKeys(keys) {
+  let draft = "";
+  for (const key of keys) draft = appendStudyDigit(draft, key);
+  return draft;
+}
 
 function apply(op, left, right) {
   return op === "+" ? left + right : left - right;
@@ -229,7 +235,56 @@ test("strategy jumps, give-and-take, and counting up agree with the number", () 
   assert.match(count.hint, /count up/i);
 });
 
-test("unit 3 is first on This Week through December 15, then Past tests, and the shell stays v23", () => {
+test("card 19 grades 800 from the number pad, including spaces and a leading zero", () => {
+  const card = UNIT3_CARDS.find((item) => item.id === 19);
+  assert.equal(card.q, "Round 750 to the nearest hundred.");
+  assert.equal(card.a, "800");
+  assert.equal(card.numeric, true);
+  assert.equal(card.type, "fill-in");
+  assert.equal(typeKeys(["8", "0", "0"]), "800");
+  assert.equal(gradeBibleCard(card, typeKeys(["8", "0", "0"])).ok, true);
+  assert.equal(gradeBibleCard(card, " 800 ").ok, true);
+  assert.equal(gradeBibleCard(card, typeKeys(["0", "8", "0", "0"])).ok, true);
+  assert.equal(gradeBibleCard(card, "8 00").ok, true);
+  assert.equal(gradeBibleCard(card, "700").ok, false);
+  assert.equal(gradeBibleCard(card, "8,000").ok, false);
+
+  const run = startBibleRun(UNIT3_DECK, false);
+  run.draft = "700";
+  dealBibleRun(run, card, false);
+  assert.equal(run.draft, "");
+  assert.equal(run.mode, "type");
+});
+
+test("every unit 3 card and every numeric deck grades its answer and each accept value", () => {
+  const numericDecks = STUDY_DECKS.filter((deck) => deck.cards.some((card) => card.numeric));
+  assert.deepEqual(numericDecks.map((deck) => deck.id), ["multidigit-add-sub", "unit3-math-test"]);
+  for (const deck of numericDecks) {
+    assert.equal(deck.cards.length > 0, true, deck.id);
+    for (const card of deck.cards) {
+      assert.equal(gradeBibleCard(card, card.a).ok, true, `${deck.id} ${card.id} ${card.a}`);
+      for (const accepted of card.accept || []) {
+        assert.equal(gradeBibleCard(card, accepted).ok, true, `${deck.id} ${card.id} ${accepted}`);
+        assert.equal(gradeBibleCard(card, ` ${accepted} `).ok, true, `${deck.id} ${card.id} spaced ${accepted}`);
+      }
+      if (!card.numeric) continue;
+      const answer = String(card.a);
+      assert.match(answer, /^\d+$/, card.q);
+      if (answer.length <= 6) {
+        assert.equal(gradeBibleCard(card, typeKeys([...answer])).ok, true, `${deck.id} typed ${answer}`);
+      }
+      assert.equal(gradeBibleCard(card, ` ${answer} `).ok, true, `${deck.id} spaced ${answer}`);
+      assert.equal(gradeBibleCard(card, `0${answer}`).ok, true, `${deck.id} leading zero ${answer}`);
+      if (answer.length >= 2) {
+        assert.equal(gradeBibleCard(card, `${answer.slice(0, 1)} ${answer.slice(1)}`).ok, true, `${deck.id} split ${answer}`);
+      }
+      assert.equal(gradeBibleCard(card, String(Number(answer) + 1)).ok, false, `${deck.id} ${answer} plus one`);
+    }
+  }
+  assert.equal(UNIT3_CARDS.length, 40);
+});
+
+test("unit 3 is first on This Week through December 15, then Past tests, and the shell stays v24", () => {
   assert.equal(deckKicker(UNIT3_DECK, "2026-12-14"), "Tomorrow's test");
   assert.equal(deckArea(UNIT3_DECK, "2026-12-14"), "week");
   assert.equal(deckKicker(UNIT3_DECK, "2026-12-15"), "Test today");
@@ -270,8 +325,11 @@ test("unit 3 is first on This Week through December 15, then Past tests, and the
   assert.match(play, /card\.explain/);
   assert.match(play, /card\.hint/);
   assert.match(play, /data-study-explain/);
+  assert.match(play, /You put /);
+  assert.match(play, /data-study-yours/);
+  assert.match(quiz, /appendStudyDigit/);
   assert.match(quiz, /pad: deck\.input === "number"/);
-  assert.match(worker, /g3-study-v23/);
+  assert.match(worker, /g3-study-v24/);
   assert.match(worker, /math-unit3-data\.js/);
   assert.doesNotMatch(quiz, /Unit 3 Math Test Practice/);
 });

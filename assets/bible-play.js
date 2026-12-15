@@ -67,14 +67,17 @@ function indexFace(card, side, run, number, total, copy) {
     const ok = run.result?.ok;
     const shown = String(card.a);
     const verdict = ok ? "Correct!" : (shown.length > 160 ? "Not quite" : `Not quite, it's ${shown}`);
+    const typed = String(run.picked ?? "").replace(/\s+/g, " ").trim();
+    const short = typed.length > 40 ? `${typed.slice(0, 40)}...` : typed;
     const body = [
       el("p", { class: shown.length > 160 ? "bible-answer is-long" : "bible-answer" }, shown),
-      el("p", {
-        class: ok ? "flash-stamp bible-stamp is-ok" : "flash-stamp bible-stamp is-no",
-        [`data-${copy.prefix}-verdict`]: ok ? "right" : "wrong",
-        "data-bible-verdict": copy.prefix === "bible" ? (ok ? "right" : "wrong") : null,
-      }, verdict),
     ];
+    if (!ok && short) body.push(el("p", { class: "study-yours", "data-study-yours": "true" }, `You put ${short}`));
+    body.push(el("p", {
+      class: ok ? "flash-stamp bible-stamp is-ok" : "flash-stamp bible-stamp is-no",
+      [`data-${copy.prefix}-verdict`]: ok ? "right" : "wrong",
+      "data-bible-verdict": copy.prefix === "bible" ? (ok ? "right" : "wrong") : null,
+    }, verdict));
     if (card.explain) body.push(el("p", { class: "study-explain", "data-study-explain": "true" }, card.explain));
     kids.push(el("div", { class: "flash-body bible-body" }, body));
     if (run.done) kids.push(el("p", { class: "flash-note" }, ["Deck complete!", starBurst()]));

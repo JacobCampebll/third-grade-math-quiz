@@ -1351,13 +1351,27 @@ button:focus-visible, summary:focus-visible, .sentence:focus-visible, .account-f
 .bible-type.is-long { min-height: 148px; resize: vertical; }
 .study-pad { display: flex; flex-direction: column; gap: 8px; }
 .study-pad .flash-draft {
-  min-height: 2.4rem;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 64px;
+  min-height: 64px;
   margin: 0;
   font-size: 2rem;
+  line-height: 1;
   font-weight: 900;
   text-align: center;
   letter-spacing: 0.04em;
 }
+.study-yours {
+  margin: 8px 0 0;
+  font-size: 1rem;
+  line-height: 1.2;
+  font-weight: 800;
+  text-align: center;
+}
+.study-yours + .bible-stamp { margin-top: 6px; }
 .bible-order { display: flex; flex-direction: column; gap: 12px; }
 .bible-slots, .bible-bank { display: flex; flex-direction: column; gap: 8px; }
 .bible-order-label { margin: 0; font-size: 0.95rem; font-weight: 900; }

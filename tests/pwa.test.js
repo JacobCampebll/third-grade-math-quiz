@@ -107,7 +107,7 @@ test("home-screen icons are committed PNGs at the sizes installers expect", () =
 });
 
 test("service worker treats the root and a subpath directory as the app document", () => {
-  assert.match(workerSource, /g3-study-v23/);
+  assert.match(workerSource, /g3-study-v24/);
   assert.match(workerSource, /"\.\/assets\/supabase\.js\?v=study6"/);
   assert.match(workerSource, /"\.\/assets\/account\.js\?v=study7"/);
   assert.match(workerSource, /"\.\/assets\/supabase-config\.js\?v=study7"/);

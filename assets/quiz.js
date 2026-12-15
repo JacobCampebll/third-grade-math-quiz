@@ -144,6 +144,7 @@ import {
 } from "./flashcards.js?v=study18";
 import { cueFor, renderFlashCard, renderFlashDecks } from "./flash-play.js?v=study19";
 import {
+  appendStudyDigit,
   bibleCardById,
   dealBibleRun,
   gradeBibleCard,
@@ -1986,7 +1987,7 @@ function renderStudyPlayScreen() {
     onKey: (key) => {
       if (!studyRun || studyRun.phase !== "ask") return;
       studyRun.fresh = false;
-      studyRun.draft = key === "delete" ? studyRun.draft.slice(0, -1) : (studyRun.draft.length >= 6 ? studyRun.draft : `${studyRun.draft}${key}`);
+      studyRun.draft = appendStudyDigit(studyRun.draft, key);
       render();
     },
     onOrderChange: () => render(),
